@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gradivo.Application\Gradivo.Application.csproj" />
+    <ProjectReference Include="..\Gradivo.Domain\Gradivo.Domain.csproj" />
+    <ProjectReference Include="..\Gradivo.Data\Gradivo.Data.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

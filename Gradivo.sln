@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gradivo.Application/Gradivo.Application.csproj" />
+    <Project Path="src/Gradivo.Data/Gradivo.Data.csproj" />
+    <Project Path="src/Gradivo.Domain/Gradivo.Domain.csproj" />
+    <Project Path="src/Gradivo.Infrastructure/Gradivo.Infrastructure.csproj" />
+    <Project Path="src/Gradivo.Web/Gradivo.Web.csproj" />
+  </Folder>
+</Solution>
