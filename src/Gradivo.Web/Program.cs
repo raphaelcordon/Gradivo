@@ -8,9 +8,17 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+if (string.Equals(
+        app.Configuration["Database:VerifyConnectivityOnStartup"],
+        "true",
+        StringComparison.OrdinalIgnoreCase))
+{
+    await app.Services.VerifyGradivoDatabaseConnectivityAsync();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

@@ -17,7 +17,7 @@ public partial class QuestionAttempt : Base
 
     public decimal Score { get; set; }
 
-    public DateTime AnsweredAtUtc { get; set; }
+    public DateTimeOffset AnsweredAtUtc { get; set; }
 
     public virtual Learner Learner { get; set; } = null!;
 

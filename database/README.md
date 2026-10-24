@@ -69,6 +69,8 @@ The first build is required because `database/scaffold.sh` invokes `dotnet ef` w
 
 The generated declarations must not repeat the properties supplied by their base class. `LanguageLevel.CefrLevel`, `GrammarTopicLevel.LearningStatus`, `VocabularyItem.PartOfSpeech`, `VocabularyItemLevel.LearningStatus`, and `Question.QuestionType` are generated as the corresponding enums in `Gradivo.Domain.Enums` and continue to map to PostgreSQL `SMALLINT` columns.
 
+`QuestionAttempt.AnsweredAtUtc` is generated as `DateTimeOffset`, matching the PostgreSQL `TIMESTAMPTZ` column and the UTC convention used by the base hierarchy. Re-scaffold after pulling this template update so the disposable generated entity adopts that type.
+
 The script restores the repository-pinned `dotnet-ef` tool and generates only these disposable files:
 
 | Generated output | Namespace |
@@ -78,10 +80,45 @@ The script restores the repository-pinned `dotnet-ef` tool and generates only th
 
 Keep manually maintained EF Core code under `src/Gradivo.Data/Configuration` and entity partial extensions under `src/Gradivo.Data/Extensions`. The scaffold command must never receive a real connection string from a tracked file.
 
+## Runtime configuration and DI
+
+`Gradivo.Web` is the only configuration source. Its `Program.cs` passes host configuration to `AddInfrastructure(builder.Configuration)`, which reads `ConnectionStrings:GradivoDatabase`, rejects a missing or empty value, and registers `GradivoDbContext` through `UseNpgsql`. `AddDbContext` uses its standard scoped context lifetime.
+
+Put an Npgsql key/value connection string only in the ignored `src/Gradivo.Web/appsettings.Development.json`, for example:
+
+```json
+{
+  "ConnectionStrings": {
+    "GradivoDatabase": "Host=localhost;Port=5432;Database=gradivo;Username=...;Password=..."
+  }
+}
+```
+
+No connection string is placed in generated code, class libraries' configuration files, or tracked source.
+
+## JSONB strategy
+
+The generated `Question.Configuration`, `QuestionAttempt.Response`, and `VocabularyItem.LexicalData` properties remain `string` values mapped to PostgreSQL `jsonb`. This preserves scaffold compatibility and avoids incompatible partial-property declarations.
+
+`QuestionConfiguration` and `QuestionOption` provide the approved strongly typed representation for the stable question configuration envelope. Partial entity helpers serialize and deserialize that type. Question attempts and vocabulary lexical attributes intentionally use `JsonElement` helpers: both payloads remain extensible until question-processing and language-specific vocabulary requirements are implemented. No polymorphic persistence framework or custom JSONB converter is introduced.
+
+## Manual runtime verification
+
+After applying the schema, configuring the ignored development connection string, and re-scaffolding, run:
+
+```bash
+dotnet build
+Database__VerifyConnectivityOnStartup=true dotnet run --project src/Gradivo.Web
+```
+
+Expected result: the application starts after resolving the scoped `GradivoDbContext`, initializing its EF Core model, and successfully opening a connection to `gradivo`. Stop the process after startup; no endpoint or UI action is required. Omit `Database__VerifyConnectivityOnStartup` for normal startup.
+
+Likely failures are deliberate: an absent `ConnectionStrings:GradivoDatabase` value throws during service registration; an invalid connection string or unavailable PostgreSQL server throws during the opt-in connectivity check; a model or generated-code mismatch throws while the context initializes.
+
 ## Base hierarchy
 
 EF Core reverse engineering cannot infer the `Base`, `ArchivableBase`, `AuditableBase`, and `PublishableBase` hierarchy from the relational schema. C# partial declarations also cannot add a base type to a generated class.
 
 The checked-in `src/Gradivo.Data/CodeTemplates/EFCore/EntityType.t4` assigns the base type from the schema dependency graph: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; the remaining entities use `Base`.
 
-The template is a required prerequisite for generated entities. It avoids editing disposable scaffolded classes and keeps subsequent `./database/scaffold.sh` runs repeatable.
+The base classes are abstract and are neither `DbSet` properties nor explicitly configured entity types. EF Core therefore maps their inherited properties on each explicitly scaffolded concrete entity; it does not create a shared inheritance hierarchy, discriminator, or additional table. The generated mappings retain `ValueGeneratedNever()` for UUID keys, so `Base.Id = Guid.CreateVersion7()` remains application-owned. The template is a required prerequisite for generated entities. It avoids editing disposable scaffolded classes and keeps subsequent `./database/scaffold.sh` runs repeatable.

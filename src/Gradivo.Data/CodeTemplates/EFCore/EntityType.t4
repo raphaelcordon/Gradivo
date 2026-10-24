@@ -51,13 +51,14 @@
         }
     };
 
-    var enumPropertyTypes = new Dictionary<string, string>
+    var propertyTypes = new Dictionary<string, string>
     {
         ["language_level.CefrLevel"] = "CefrLevel",
         ["grammar_topic_level.LearningStatus"] = "LearningStatus",
         ["vocabulary_item.PartOfSpeech"] = "PartOfSpeech",
         ["vocabulary_item_level.LearningStatus"] = "LearningStatus",
-        ["question.QuestionType"] = "QuestionType"
+        ["question.QuestionType"] = "QuestionType",
+        ["question_attempt.AnsweredAtUtc"] = "DateTimeOffset"
     };
 
     var services = (IServiceProvider)Host;
@@ -140,8 +141,8 @@ public partial class <#= EntityType.Name #> : <#= baseType #>
         }
 
         var propertyTypeKey = $"{tableName}.{property.Name}";
-        var propertyType = enumPropertyTypes.TryGetValue(propertyTypeKey, out var enumType)
-            ? enumType
+        var propertyType = propertyTypes.TryGetValue(propertyTypeKey, out var mappedType)
+            ? mappedType
             : code.Reference(property.ClrType);
         usings.AddRange(code.GetRequiredUsings(property.ClrType));
         var needsNullable = Options.UseNullableReferenceTypes && property.IsNullable && !property.ClrType.IsValueType;
