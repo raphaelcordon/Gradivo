@@ -119,6 +119,10 @@ Likely failures are deliberate: an absent `ConnectionStrings:GradivoDatabase` va
 
 [`docs/03_CurriculumReadPath.md`](../docs/03_CurriculumReadPath.md) distinguishes database-free unit tests from the opt-in, read-only curriculum verification. Unit tests do not need PostgreSQL or connection-string configuration. The verification uses the existing configured development database and never creates a schema or modifies records.
 
+## Reviewed content scripts
+
+`database/content` contains reviewed reference content that is separate from structural schema scripts. Apply a content script only after content review and only to the intended existing database. [`docs/04_German_A11_CurriculumFoundation.md`](../docs/04_German_A11_CurriculumFoundation.md) describes the German A1.1 foundation; [`docs/05_German_A11_Questions.md`](../docs/05_German_A11_Questions.md) describes the proposed A1.1 questions and their manual verification.
+
 ## Base hierarchy
 
 EF Core reverse engineering cannot infer the `Base`, `ArchivableBase`, `AuditableBase`, and `PublishableBase` hierarchy from the relational schema. C# partial declarations also cannot add a base type to a generated class.
