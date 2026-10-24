@@ -24,6 +24,8 @@ dropdb gradivo_schema_validation
 
 The count is `15`. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
 
+`GRADIVO_DATABASE_URL` uses PostgreSQL URI syntax for `psql`; it is not valid input for Npgsql or EF Core tooling.
+
 ## Configuration
 
 `src/Gradivo.Web/appsettings.json` contains an intentionally empty `ConnectionStrings:GradivoDatabase` placeholder. Put the real local connection string in the ignored `src/Gradivo.Web/appsettings.Development.json`, for example:
@@ -38,11 +40,34 @@ The count is `15`. Adjust the connection URL or use PostgreSQL environment varia
 
 ## Reverse engineering
 
-After applying every schema change, set `GRADIVO_SCAFFOLD_CONNECTION` in your shell and run:
+`src/Gradivo.Data/CodeTemplates/EFCore/EntityType.t4` is based on the EF Core 10.0.2 entity template. It maps every current Gradivo table to its approved base class, omits inherited properties from generated declarations, and emits the agreed short-backed domain enums. Do not edit generated files to change those conventions.
+
+The standard DbContext template remains in use because no DbContext-generation change is needed. The checked-in entity template is automatically discovered by EF Core from `CodeTemplates/EFCore`.
+
+After applying every schema change, update `EntityType.t4` for new or renamed tables before scaffolding. The template intentionally fails for an unmapped table so an incomplete inheritance decision cannot silently enter generated code.
+
+Run the following commands manually from the repository root after `001_initial_schema.sql` has been applied to the target local database:
 
 ```bash
+dotnet tool restore
+dotnet build
+export GRADIVO_SCAFFOLD_CONNECTION='Host=localhost;Port=5432;Database=gradivo;Username=...;Password=...'
 ./database/scaffold.sh
+dotnet build
 ```
+
+`GRADIVO_SCAFFOLD_CONNECTION` must use Npgsql/ADO.NET key/value syntax. Do not assign `GRADIVO_DATABASE_URL` to it: `postgresql://...` URIs work with `psql`, but Npgsql rejects them before scaffolding begins. Shell quotes delimit the value and must not become part of it.
+
+The first build is required because `database/scaffold.sh` invokes `dotnet ef` with `--no-build`; the second verifies the generated source. The expected generated entity classes inherit as follows:
+
+| Base type | Entities |
+| --- | --- |
+| `PublishableBase` | `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, `Question` |
+| `AuditableBase` | `GrammarTopicLevel`, `VocabularyItemLevel` |
+| `ArchivableBase` | `Learner` |
+| `Base` | `LearnerLanguage`, `VocabularyItemTopic`, `QuestionLevel`, `QuestionGrammarTopic`, `QuestionVocabularyItem`, `QuestionAttempt` |
+
+The generated declarations must not repeat the properties supplied by their base class. `LanguageLevel.CefrLevel`, `GrammarTopicLevel.LearningStatus`, `VocabularyItem.PartOfSpeech`, `VocabularyItemLevel.LearningStatus`, and `Question.QuestionType` are generated as the corresponding enums in `Gradivo.Domain.Enums` and continue to map to PostgreSQL `SMALLINT` columns.
 
 The script restores the repository-pinned `dotnet-ef` tool and generates only these disposable files:
 
@@ -57,6 +82,6 @@ Keep manually maintained EF Core code under `src/Gradivo.Data/Configuration` and
 
 EF Core reverse engineering cannot infer the `Base`, `ArchivableBase`, `AuditableBase`, and `PublishableBase` hierarchy from the relational schema. C# partial declarations also cannot add a base type to a generated class.
 
-Before the first scaffold, add the EF Core T4 reverse-engineering templates to `src/Gradivo.Data/CodeTemplates/EFCore` and commit the customized `EntityType.t4`. That template must assign the base type from the schema dependency graph: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; the remaining entities use `Base`.
+The checked-in `src/Gradivo.Data/CodeTemplates/EFCore/EntityType.t4` assigns the base type from the schema dependency graph: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; the remaining entities use `Base`.
 
-This is a required prerequisite for the first generated model. The template avoids editing disposable scaffolded classes and keeps subsequent `./database/scaffold.sh` runs repeatable. The actual template is intentionally deferred until `001_initial_schema.sql` exists, so table and property names can be validated against the source-of-truth schema.
+The template is a required prerequisite for generated entities. It avoids editing disposable scaffolded classes and keeps subsequent `./database/scaffold.sh` runs repeatable.

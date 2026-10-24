@@ -1,0 +1,214 @@
+<#@ template hostSpecific="true" linePragmas="false" #>
+<#@ assembly name="Microsoft.EntityFrameworkCore" #>
+<#@ assembly name="Microsoft.EntityFrameworkCore.Design" #>
+<#@ assembly name="Microsoft.EntityFrameworkCore.Relational" #>
+<#@ assembly name="Microsoft.Extensions.DependencyInjection.Abstractions" #>
+<#@ parameter name="EntityType" type="Microsoft.EntityFrameworkCore.Metadata.IEntityType" #>
+<#@ parameter name="Options" type="Microsoft.EntityFrameworkCore.Scaffolding.ModelCodeGenerationOptions" #>
+<#@ parameter name="NamespaceHint" type="System.String" #>
+<#@ import namespace="System" #>
+<#@ import namespace="System.Collections.Generic" #>
+<#@ import namespace="System.ComponentModel.DataAnnotations" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="System.Text" #>
+<#@ import namespace="Microsoft.EntityFrameworkCore" #>
+<#@ import namespace="Microsoft.EntityFrameworkCore.Design" #>
+<#@ import namespace="Microsoft.Extensions.DependencyInjection" #>
+<#
+    if (EntityType.IsSimpleManyToManyJoinEntityType())
+    {
+        // Don't scaffold these.
+        return "";
+    }
+
+    var tableName = EntityType.GetTableName();
+    var baseType = tableName switch
+    {
+        "language" or "language_level" or "grammar_topic" or "vocabulary_item" or "vocabulary_topic" or "question" => "PublishableBase",
+        "grammar_topic_level" or "vocabulary_item_level" => "AuditableBase",
+        "learner" => "ArchivableBase",
+        "vocabulary_item_topic" or "question_level" or "question_grammar_topic" or "question_vocabulary_item" or "learner_language" or "question_attempt" => "Base",
+        _ => throw new InvalidOperationException($"No Gradivo base type is configured for table '{tableName}'. Update EntityType.t4 before scaffolding this table.")
+    };
+
+    var inheritedPropertyNames = baseType switch
+    {
+        "PublishableBase" => new HashSet<string>
+        {
+            "Id", "CreatedAtUtc", "UpdatedAtUtc", "ArchivedAtUtc", "CreatedByUserId", "UpdatedByUserId", "IsPublished"
+        },
+        "AuditableBase" => new HashSet<string>
+        {
+            "Id", "CreatedAtUtc", "UpdatedAtUtc", "ArchivedAtUtc", "CreatedByUserId", "UpdatedByUserId"
+        },
+        "ArchivableBase" => new HashSet<string>
+        {
+            "Id", "CreatedAtUtc", "UpdatedAtUtc", "ArchivedAtUtc"
+        },
+        _ => new HashSet<string>
+        {
+            "Id", "CreatedAtUtc", "UpdatedAtUtc"
+        }
+    };
+
+    var enumPropertyTypes = new Dictionary<string, string>
+    {
+        ["language_level.CefrLevel"] = "CefrLevel",
+        ["grammar_topic_level.LearningStatus"] = "LearningStatus",
+        ["vocabulary_item.PartOfSpeech"] = "PartOfSpeech",
+        ["vocabulary_item_level.LearningStatus"] = "LearningStatus",
+        ["question.QuestionType"] = "QuestionType"
+    };
+
+    var services = (IServiceProvider)Host;
+    var annotationCodeGenerator = services.GetRequiredService<IAnnotationCodeGenerator>();
+    var code = services.GetRequiredService<ICSharpHelper>();
+
+    var usings = new List<string>
+    {
+        "System",
+        "System.Collections.Generic",
+        "Gradivo.Domain.Entities",
+        "Gradivo.Domain.Enums"
+    };
+    if (Options.UseDataAnnotations)
+    {
+        usings.Add("System.ComponentModel.DataAnnotations");
+        usings.Add("System.ComponentModel.DataAnnotations.Schema");
+        usings.Add("Microsoft.EntityFrameworkCore");
+    }
+
+    if (!string.IsNullOrEmpty(NamespaceHint))
+    {
+#>
+namespace <#= NamespaceHint #>;
+
+<#
+    }
+
+    if (!string.IsNullOrEmpty(EntityType.GetComment()))
+    {
+#>
+/// <summary>
+/// <#= code.XmlComment(EntityType.GetComment()) #>
+/// </summary>
+<#
+    }
+    if (Options.UseDataAnnotations)
+    {
+        foreach (var dataAnnotation in EntityType.GetDataAnnotations(annotationCodeGenerator))
+        {
+#>
+<#= code.Fragment(dataAnnotation) #>
+<#
+        }
+    }
+#>
+public partial class <#= EntityType.Name #> : <#= baseType #>
+{
+<#
+    var firstProperty = true;
+    foreach (var property in EntityType.GetProperties().OrderBy(p => p.GetColumnOrder() ?? -1))
+    {
+        if (inheritedPropertyNames.Contains(property.Name))
+        {
+            continue;
+        }
+
+        if (!firstProperty)
+        {
+            WriteLine("");
+        }
+        if (!string.IsNullOrEmpty(property.GetComment()))
+        {
+#>
+    /// <summary>
+    /// <#= code.XmlComment(property.GetComment(), indent: 1) #>
+    /// </summary>
+<#
+        }
+        if (Options.UseDataAnnotations)
+        {
+            var dataAnnotations = property.GetDataAnnotations(annotationCodeGenerator)
+                .Where(a => !(a.Type == typeof(RequiredAttribute) && Options.UseNullableReferenceTypes && !property.ClrType.IsValueType));
+            foreach (var dataAnnotation in dataAnnotations)
+            {
+#>
+    <#= code.Fragment(dataAnnotation) #>
+<#
+            }
+        }
+
+        var propertyTypeKey = $"{tableName}.{property.Name}";
+        var propertyType = enumPropertyTypes.TryGetValue(propertyTypeKey, out var enumType)
+            ? enumType
+            : code.Reference(property.ClrType);
+        usings.AddRange(code.GetRequiredUsings(property.ClrType));
+        var needsNullable = Options.UseNullableReferenceTypes && property.IsNullable && !property.ClrType.IsValueType;
+        var needsInitializer = Options.UseNullableReferenceTypes && !property.IsNullable && !property.ClrType.IsValueType;
+#>
+    public <#= propertyType #><#= needsNullable ? "?" : "" #> <#= property.Name #> { get; set; }<#= needsInitializer ? " = null!;" : "" #>
+<#
+        firstProperty = false;
+    }
+    foreach (var navigation in EntityType.GetNavigations())
+    {
+        WriteLine("");
+
+        if (Options.UseDataAnnotations)
+        {
+            foreach (var dataAnnotation in navigation.GetDataAnnotations(annotationCodeGenerator))
+            {
+#>
+    <#= code.Fragment(dataAnnotation) #>
+<#
+            }
+        }
+        var targetType = navigation.TargetEntityType.Name;
+        if (navigation.IsCollection)
+        {
+#>
+    public virtual ICollection<<#= targetType #>> <#= navigation.Name #> { get; set; } = new List<<#= targetType #>>();
+<#
+        }
+        else
+        {
+            var needsNullable = Options.UseNullableReferenceTypes && !(navigation.ForeignKey.IsRequired && navigation.IsOnDependent);
+            var needsInitializer = Options.UseNullableReferenceTypes && navigation.ForeignKey.IsRequired && navigation.IsOnDependent;
+#>
+    public virtual <#= targetType #><#= needsNullable ? "?" : "" #> <#= navigation.Name #> { get; set; }<#= needsInitializer ? " = null!;" : "" #>
+<#
+        }
+    }
+    foreach (var skipNavigation in EntityType.GetSkipNavigations())
+    {
+        WriteLine("");
+        if (Options.UseDataAnnotations)
+        {
+            foreach (var dataAnnotation in skipNavigation.GetDataAnnotations(annotationCodeGenerator))
+            {
+#>
+    <#= code.Fragment(dataAnnotation) #>
+<#
+            }
+        }
+#>
+    public virtual ICollection<<#= skipNavigation.TargetEntityType.Name #>> <#= skipNavigation.Name #> { get; set; } = new List<<#= skipNavigation.TargetEntityType.Name #>>();
+<#
+    }
+#>
+}
+<#
+    var previousOutput = GenerationEnvironment;
+    GenerationEnvironment = new StringBuilder();
+    foreach (var ns in usings.Distinct().OrderBy(x => x, new NamespaceComparer()))
+    {
+#>
+using <#= ns #>;
+<#
+    }
+
+    WriteLine("");
+
+    GenerationEnvironment.Append(previousOutput);
+#>

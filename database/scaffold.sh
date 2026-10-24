@@ -2,7 +2,13 @@
 set -euo pipefail
 
 if [[ -z "${GRADIVO_SCAFFOLD_CONNECTION:-}" ]]; then
-    echo "Set GRADIVO_SCAFFOLD_CONNECTION to a local PostgreSQL connection string before scaffolding." >&2
+    echo "Set GRADIVO_SCAFFOLD_CONNECTION to an Npgsql key/value connection string before scaffolding." >&2
+    exit 1
+fi
+
+if [[ "$GRADIVO_SCAFFOLD_CONNECTION" == postgresql://* || "$GRADIVO_SCAFFOLD_CONNECTION" == postgres://* ]]; then
+    echo "GRADIVO_SCAFFOLD_CONNECTION must use Npgsql key/value syntax, not a PostgreSQL URI." >&2
+    echo "Example: Host=localhost;Port=5432;Database=gradivo;Username=...;Password=..." >&2
     exit 1
 fi
 
