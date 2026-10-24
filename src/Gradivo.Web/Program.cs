@@ -20,6 +20,14 @@ if (string.Equals(
     await app.Services.VerifyGradivoDatabaseConnectivityAsync();
 }
 
+if (string.Equals(
+        app.Configuration["Database:VerifyCurriculumReadPathOnStartup"],
+        "true",
+        StringComparison.OrdinalIgnoreCase))
+{
+    await app.Services.VerifyCurriculumReadPathAsync();
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

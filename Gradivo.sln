@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gradivo.Infrastructure", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gradivo.Web", "src\\Gradivo.Web\\Gradivo.Web.csproj", "{F5BDF71D-BEC8-4DF8-AAB2-C28C6872AD08}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gradivo.Application.UnitTests", "tests\\Gradivo.Application.UnitTests\\Gradivo.Application.UnitTests.csproj", "{C8E7E78B-0E0C-4E0E-9624-9B330D699D65}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -38,5 +40,9 @@ Global
 		{F5BDF71D-BEC8-4DF8-AAB2-C28C6872AD08}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F5BDF71D-BEC8-4DF8-AAB2-C28C6872AD08}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F5BDF71D-BEC8-4DF8-AAB2-C28C6872AD08}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8E7E78B-0E0C-4E0E-9624-9B330D699D65}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8E7E78B-0E0C-4E0E-9624-9B330D699D65}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8E7E78B-0E0C-4E0E-9624-9B330D699D65}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8E7E78B-0E0C-4E0E-9624-9B330D699D65}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -115,6 +115,10 @@ Expected result: the application starts after resolving the scoped `GradivoDbCon
 
 Likely failures are deliberate: an absent `ConnectionStrings:GradivoDatabase` value throws during service registration; an invalid connection string or unavailable PostgreSQL server throws during the opt-in connectivity check; a model or generated-code mismatch throws while the context initializes.
 
+## Curriculum read-path verification
+
+[`docs/03_CurriculumReadPath.md`](../docs/03_CurriculumReadPath.md) distinguishes database-free unit tests from the opt-in, read-only curriculum verification. Unit tests do not need PostgreSQL or connection-string configuration. The verification uses the existing configured development database and never creates a schema or modifies records.
+
 ## Base hierarchy
 
 EF Core reverse engineering cannot infer the `Base`, `ArchivableBase`, `AuditableBase`, and `PublishableBase` hierarchy from the relational schema. C# partial declarations also cannot add a base type to a generated class.
