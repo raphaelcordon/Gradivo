@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108.000 103.000" role="img" aria-label="Gradivo favicon"><title>Gradivo favicon</title><rect x="12" y="71" width="16" height="15" fill="#000000"/><rect x="31.8" y="59.8" width="13.4" height="25.4" fill="none" stroke="#000000" stroke-width="3.6"/><rect x="49" y="37" width="24" height="23" fill="#000000"/><rect x="64" y="21" width="13" height="13" fill="#000000"/><rect x="81.8" y="10.8" width="12.4" height="13.4" fill="none" stroke="#000000" stroke-width="3.6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 5 94 86" role="img" aria-label="Gradivo favicon">
+    <title>Gradivo favicon</title>
+    <style>
+        .module {
+        fill: #111111;
+        }
+
+        .outlined {
+        fill: none;
+        stroke: #111111;
+        }
+
+        @media (prefers-color-scheme: dark) {
+        .module {
+        fill: #ffffff;
+        }
+
+        .outlined {
+        stroke: #ffffff;
+        }
+        }
+    </style>
+    <rect class="module" x="12" y="71" width="16" height="15" fill="#000000"/>
+    <rect class="outlined" x="31.8" y="59.8" width="13.4" height="25.4" fill="none" stroke="#000000" stroke-width="4.2"/>
+    <rect class="module" x="49" y="37" width="24" height="23" fill="#000000"/>
+    <rect class="outlined" x="64" y="21" width="13" height="13" fill="#000000"/>
+    <rect class="module" x="81.8" y="10.8" width="12.4" height="13.4" fill="none" stroke="#000000" stroke-width="4.2"/>
+</svg>

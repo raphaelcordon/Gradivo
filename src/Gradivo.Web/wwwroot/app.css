@@ -15,8 +15,6 @@
     --color-zinc-700: oklch(37% 0.013 285.805);
     --color-zinc-800: oklch(27.4% 0.006 286.033);
     --color-zinc-950: oklch(14.1% 0.005 285.823);
-    --color-stone-50: oklch(98.5% 0.001 106.423);
-    --color-black: #000;
     --color-white: #fff;
     --spacing: 0.25rem;
     --container-2xl: 42rem;
@@ -40,9 +38,6 @@
     --font-weight-semibold: 600;
     --tracking-tight: -0.025em;
     --ease-out: cubic-bezier(0, 0, 0.2, 1);
-    --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-    --default-transition-duration: 150ms;
-    --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --default-font-family: var(--font-sans);
     --default-mono-font-family: var(--font-mono);
     --font-brand: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
@@ -689,6 +684,9 @@
   :focus-visible {
     outline: 2px solid #18181b;
     outline-offset: 3px;
+  }
+  h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible {
+    outline: none;
   }
 }
 @layer components {
