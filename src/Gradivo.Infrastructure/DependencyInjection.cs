@@ -2,6 +2,7 @@ using Gradivo.Application.Curriculum;
 using Gradivo.Application.Assessments;
 using Gradivo.Data.Generated;
 using Gradivo.Infrastructure.Assessments;
+using Gradivo.Infrastructure.Identity;
 using Gradivo.Infrastructure.Curriculum;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -25,6 +26,7 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<GradivoDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<GradivoIdentityDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<ICurriculumQueryService, CurriculumQueryService>();
         services.AddScoped<IAssessmentQuestionService, AssessmentQuestionService>();
 

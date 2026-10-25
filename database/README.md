@@ -44,7 +44,7 @@ The count is `15`. Adjust the connection URL or use PostgreSQL environment varia
 
 The standard DbContext template remains in use because no DbContext-generation change is needed. The checked-in entity template is automatically discovered by EF Core from `CodeTemplates/EFCore`.
 
-After applying every schema change, update `EntityType.t4` for new or renamed tables before scaffolding. The template intentionally fails for an unmapped table so an incomplete inheritance decision cannot silently enter generated code.
+After applying every public Gradivo schema change, update `EntityType.t4` for new or renamed tables before scaffolding. The template intentionally fails for an unmapped table so an incomplete inheritance decision cannot silently enter generated code. Tables in the separate `identity` schema are not scaffolded and do not require template entries.
 
 Run the following commands manually from the repository root after `001_initial_schema.sql` has been applied to the target local database:
 
@@ -82,7 +82,7 @@ Keep manually maintained EF Core code under `src/Gradivo.Data/Configuration` and
 
 ## Runtime configuration and DI
 
-`Gradivo.Web` is the only configuration source. Its `Program.cs` passes host configuration to `AddInfrastructure(builder.Configuration)`, which reads `ConnectionStrings:GradivoDatabase`, rejects a missing or empty value, and registers `GradivoDbContext` through `UseNpgsql`. `AddDbContext` uses its standard scoped context lifetime.
+`Gradivo.Web` is the only configuration source. Its `Program.cs` passes host configuration to `AddInfrastructure(builder.Configuration)`, which reads `ConnectionStrings:GradivoDatabase`, rejects a missing or empty value, and registers both database contexts through `UseNpgsql`. `GradivoDbContext` owns the generated public Gradivo schema; `GradivoIdentityDbContext` owns the manually maintained `identity` schema. Both use the same database connection and the standard scoped `AddDbContext` lifetime. Registering the Identity context does not configure authentication middleware, cookies, registration, or sign-in flows.
 
 Put an Npgsql key/value connection string only in the ignored `src/Gradivo.Web/appsettings.Development.json`, for example:
 
@@ -95,6 +95,52 @@ Put an Npgsql key/value connection string only in the ignored `src/Gradivo.Web/a
 ```
 
 No connection string is placed in generated code, class libraries' configuration files, or tracked source.
+
+## Identity database foundation
+
+`database/schema/002_identity_schema.sql` creates the PostgreSQL `identity` schema and the seven standard ASP.NET Core Identity tables: `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetRoleClaims`, `AspNetUserLogins`, and `AspNetUserTokens`. Identity owns credential and account-security data only; Gradivo learner profiles and assessment evidence remain in the public schema.
+
+`database/schema/003_learner_identity_fk.sql` adds the optional one-to-one relationship from `public.learner.identity_user_id` to `identity."AspNetUsers"."Id"`. The existing unique `uq_learner_identity_user` constraint remains the one-to-one enforcement. The foreign key uses `ON DELETE RESTRICT`, preventing an Identity account from being deleted while it remains associated with a learner and its evidence.
+
+Apply the ordered scripts exactly once after `001_initial_schema.sql`:
+
+```bash
+psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/002_identity_schema.sql
+psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/003_learner_identity_fk.sql
+```
+
+Identity is deliberately excluded from Gradivo database reverse engineering. `database/scaffold.sh` explicitly passes `--schema public`, so the disposable `GradivoDbContext` and generated entities continue to contain only the public Gradivo schema. `GradivoIdentityDbContext` is manually maintained in `src/Gradivo.Infrastructure/Identity` and must not be generated or replaced by scaffolding. EF Core migrations are not used; the ordered SQL scripts remain the schema authority.
+
+After the owner applies the scripts, use read-only verification queries:
+
+```sql
+SELECT schema_name
+FROM information_schema.schemata
+WHERE schema_name = 'identity';
+
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'identity'
+ORDER BY table_name;
+
+SELECT table_name, column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'identity'
+  AND table_name IN ('AspNetUsers', 'AspNetRoles')
+  AND column_name = 'Id';
+
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conname IN ('fk_learner_identity_user', 'uq_learner_identity_user')
+ORDER BY conname;
+
+SELECT count(*) AS public_table_count
+FROM information_schema.tables
+WHERE table_schema = 'public'
+  AND table_type = 'BASE TABLE';
+```
+
+The expected identity-table list has seven rows; the public table count remains 15. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
 
 ## JSONB strategy
 

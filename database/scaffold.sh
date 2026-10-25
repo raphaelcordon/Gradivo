@@ -24,6 +24,7 @@ dotnet ef dbcontext scaffold "$GRADIVO_SCAFFOLD_CONNECTION" Npgsql.EntityFramewo
     --output-dir Generated/Entities \
     --context-namespace Gradivo.Data.Generated \
     --namespace Gradivo.Data.Generated.Entities \
+    --schema public \
     --no-onconfiguring \
     --no-build \
     --force
