@@ -1,0 +1,25 @@
+@page "/results"
+@rendermode InteractiveServer
+@inject Gradivo.Web.Assessment.GuestAssessmentSession Assessment
+@inject NavigationManager Navigation
+
+@if (Assessment.IsComplete)
+{
+    <AssessmentSummary Summary="Assessment.GetSummary()" StartAgain="StartAgainAsync" />
+}
+else
+{
+    <section class="max-w-2xl">
+        <h1 class="font-brand text-3xl font-semibold tracking-tight">Results</h1>
+        <p class="mt-4 text-zinc-700">Complete an assessment in this browser session to view its results. Guest results are not saved.</p>
+        <a class="mt-8 inline-block border border-zinc-950 bg-zinc-950 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800" href="/check">Start an assessment</a>
+    </section>
+}
+
+@code {
+    private Task StartAgainAsync()
+    {
+        Navigation.NavigateTo("/check");
+        return Task.CompletedTask;
+    }
+}

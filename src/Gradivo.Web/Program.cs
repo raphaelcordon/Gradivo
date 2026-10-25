@@ -1,6 +1,7 @@
 using Gradivo.Web.Components;
 using Gradivo.Application;
 using Gradivo.Infrastructure;
+using Gradivo.Web.Assessment;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +10,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddScoped<GuestAssessmentSession>();
 
 var app = builder.Build();
 

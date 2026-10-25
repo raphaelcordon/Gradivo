@@ -1,0 +1,5 @@
+<div class="mb-8" aria-label="Assessment progress">
+    <div class="mb-2 flex items-baseline justify-between text-sm text-zinc-600"><span>Question @Current of @Total</span><span>@Percentage%</span></div>
+    <div class="h-1 w-full bg-zinc-200" aria-hidden="true"><div class="h-full bg-zinc-950" style="width: @Percentage%"></div></div>
+</div>
+@code { [Parameter, EditorRequired] public int Current { get; set; } [Parameter, EditorRequired] public int Total { get; set; } private int Percentage => Total == 0 ? 0 : Current * 100 / Total; }

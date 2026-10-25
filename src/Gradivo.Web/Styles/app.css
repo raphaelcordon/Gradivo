@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@source "../Components";
+
+@theme {
+  --font-brand: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #000000;
+  --color-primary: #1B1B1B;
+  --color-muted: #5E5E5E;
+  --color-outline: #C6C6C6;
+  --color-canvas: #F9F9F9;
+  --color-paper: #FFFFFF;
+}
+
+@layer base {
+  html { font-family: var(--font-sans); }
+  body { margin: 0; background: var(--color-canvas); color: var(--color-primary); }
+  *, ::before, ::after { box-sizing: border-box; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid #18181b; outline-offset: 3px; }
+}
+
+@layer components {
+  .nav-link {
+    display: block;
+    padding: .9rem 1rem;
+    color: var(--color-muted);
+    font-size: .875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .nav-link[aria-current="page"] { color: var(--color-ink); }
+
+  .bottom-navigation { padding-bottom: env(safe-area-inset-bottom); }
+
+  .skip-link {
+    position: fixed;
+    z-index: 20;
+    top: .75rem;
+    left: .75rem;
+    transform: translateY(-200%);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    padding: .75rem 1rem;
+    font-weight: 600;
+  }
+
+  .skip-link:focus { transform: translateY(0); }
+}
