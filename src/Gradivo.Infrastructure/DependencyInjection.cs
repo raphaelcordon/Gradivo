@@ -1,5 +1,6 @@
 using Gradivo.Application.Curriculum;
 using Gradivo.Application.Assessments;
+using Gradivo.Application.Identity;
 using Gradivo.Data.Generated;
 using Gradivo.Infrastructure.Assessments;
 using Gradivo.Infrastructure.Identity;
@@ -7,6 +8,10 @@ using Gradivo.Infrastructure.Curriculum;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 
 namespace Gradivo.Infrastructure;
 
@@ -27,8 +32,48 @@ public static class DependencyInjection
 
         services.AddDbContext<GradivoDbContext>(options => options.UseNpgsql(connectionString));
         services.AddDbContext<GradivoIdentityDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.Password.RequiredLength = 12;
+                options.Password.RequiredUniqueChars = 4;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.User.RequireUniqueEmail = true;
+                options.SignIn.RequireConfirmedEmail = true;
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddSignInManager()
+            .AddEntityFrameworkStores<GradivoIdentityDbContext>()
+            .AddDefaultTokenProviders();
+        services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddIdentityCookies();
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Cookie.Name = "Gradivo.Identity";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.ExpireTimeSpan = TimeSpan.FromDays(14);
+            options.SlidingExpiration = true;
+        });
+        services.Configure<SecurityStampValidatorOptions>(options =>
+            options.ValidationInterval = TimeSpan.FromMinutes(30));
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromHours(24));
+        services.AddAuthorization(options => options.AddPolicy(
+            GradivoAuthorizationPolicies.ConfirmedAccount,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .AddRequirements(new ConfirmedEmailRequirement())));
+        services.AddScoped<IAuthorizationHandler, ConfirmedEmailHandler>();
         services.AddScoped<ICurriculumQueryService, CurriculumQueryService>();
         services.AddScoped<IAssessmentQuestionService, AssessmentQuestionService>();
+        services.AddScoped<IAuthenticatedLearnerService, AuthenticatedLearnerService>();
 
         return services;
     }

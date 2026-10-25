@@ -82,7 +82,7 @@ Keep manually maintained EF Core code under `src/Gradivo.Data/Configuration` and
 
 ## Runtime configuration and DI
 
-`Gradivo.Web` is the only configuration source. Its `Program.cs` passes host configuration to `AddInfrastructure(builder.Configuration)`, which reads `ConnectionStrings:GradivoDatabase`, rejects a missing or empty value, and registers both database contexts through `UseNpgsql`. `GradivoDbContext` owns the generated public Gradivo schema; `GradivoIdentityDbContext` owns the manually maintained `identity` schema. Both use the same database connection and the standard scoped `AddDbContext` lifetime. Registering the Identity context does not configure authentication middleware, cookies, registration, or sign-in flows.
+`Gradivo.Web` is the only configuration source. Its `Program.cs` passes host configuration to `AddInfrastructure(builder.Configuration)`, which reads `ConnectionStrings:GradivoDatabase`, rejects a missing or empty value, and registers both database contexts through `UseNpgsql`. `GradivoDbContext` owns the generated public Gradivo schema; `GradivoIdentityDbContext` owns the manually maintained `identity` schema. Both use the same database connection and the standard scoped `AddDbContext` lifetime. Identity service, cookie, and authorization-policy details are documented in [`docs/06_IdentityInfrastructure.md`](../docs/06_IdentityInfrastructure.md); account pages and endpoints are intentionally deferred.
 
 Put an Npgsql key/value connection string only in the ignored `src/Gradivo.Web/appsettings.Development.json`, for example:
 

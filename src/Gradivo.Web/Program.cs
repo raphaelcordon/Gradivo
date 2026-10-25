@@ -2,15 +2,19 @@ using Gradivo.Web.Components;
 using Gradivo.Application;
 using Gradivo.Infrastructure;
 using Gradivo.Web.Assessment;
+using Gradivo.Application.Identity;
+using Gradivo.Web.Authentication;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<GuestAssessmentSession>();
+builder.Services.AddScoped<IAuthenticatedUserAccessor, BlazorAuthenticatedUserAccessor>();
 
 var app = builder.Build();
 
@@ -40,6 +44,8 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
