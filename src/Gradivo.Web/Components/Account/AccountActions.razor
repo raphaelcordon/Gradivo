@@ -7,14 +7,14 @@
             <span class="hidden max-w-44 truncate text-[#5e5e5e] sm:inline">@authenticationState.User.Identity?.Name</span>
             <form method="post" action="/account/actions/sign-out">
                 <AntiforgeryToken />
-                <button type="submit" class="min-h-11 border border-[#1b1b1b] px-3 font-medium text-[#1b1b1b]">Sign out</button>
+                <button type="submit" class="secondary-action">Sign out</button>
             </form>
         </div>
     </Authorized>
     <NotAuthorized>
         <div class="flex items-center gap-2 text-sm font-medium">
-            <a class="min-h-11 px-3 py-3 text-[#1b1b1b]" href="/account/sign-in">Sign in</a>
-            <a class="min-h-11 border border-[#1b1b1b] px-3 py-3 text-[#1b1b1b]" href="/account/register">Create account</a>
+            <a class="text-action inline-flex min-h-11 items-center px-3" href="/account/sign-in">Sign in</a>
+            <a class="secondary-action" href="/account/register">Create account</a>
         </div>
     </NotAuthorized>
 </AuthorizeView>

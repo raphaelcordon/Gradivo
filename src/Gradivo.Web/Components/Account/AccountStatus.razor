@@ -1,6 +1,8 @@
 @if (!string.IsNullOrWhiteSpace(Message))
 {
-    <p class="border border-[#c6c6c6] bg-[#f9f9f9] px-4 py-3 text-sm text-[#1b1b1b]" role="status" aria-live="polite">@Message</p>
+    <div class="status-message status-message--@Variant" role="@Role" aria-live="@(Variant == "error" ? "assertive" : "polite")">
+        <span aria-hidden="true">@Icon</span><p>@Message</p>
+    </div>
 }
 
 @code {
@@ -22,4 +24,14 @@
         "invalid-input" => "Check the information you entered and try again.",
         _ => null
     };
+
+    private string Variant => Status switch
+    {
+        "confirmed" or "password-reset" or "signed-out" => "success",
+        "invalid-link" or "delivery-unavailable" or "locked-out" or "sign-in-failed" or "password-rejected" or "invalid-input" => "error",
+        _ => "info"
+    };
+
+    private string Role => Variant == "error" ? "alert" : "status";
+    private string Icon => Variant switch { "success" => "✓", "error" => "!", _ => "i" };
 }

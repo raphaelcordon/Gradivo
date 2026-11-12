@@ -12,20 +12,20 @@
         <AntiforgeryToken />
         <div>
             <label class="mb-2 block text-sm font-semibold" for="register-email">Email address</label>
-            <input class="min-h-12 w-full border border-[#c6c6c6] bg-white px-3 text-base" id="register-email" name="email" type="email" autocomplete="email" required />
+            <input class="input-control text-base" id="register-email" name="email" type="email" autocomplete="email" required />
         </div>
         <div>
             <label class="mb-2 block text-sm font-semibold" for="register-password">Password</label>
-            <input class="min-h-12 w-full border border-[#c6c6c6] bg-white px-3 text-base" id="register-password" name="password" type="password" autocomplete="new-password" required />
+            <input class="input-control text-base" id="register-password" name="password" type="password" autocomplete="new-password" required />
             <p class="mt-2 text-sm text-[#5e5e5e]">Use at least 12 characters, including upper- and lower-case letters, a number and a symbol.</p>
         </div>
         <div>
             <label class="mb-2 block text-sm font-semibold" for="register-confirm-password">Confirm password</label>
-            <input class="min-h-12 w-full border border-[#c6c6c6] bg-white px-3 text-base" id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required />
+            <input class="input-control text-base" id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required />
         </div>
-        <button class="min-h-12 w-full bg-black px-4 font-semibold text-white" type="submit">Create account</button>
+        <button class="primary-action w-full" type="submit">Create account</button>
     </form>
-    <p class="mt-6 text-sm text-[#5e5e5e]">Already have an account? <a class="font-semibold text-[#1b1b1b] underline" href="/account/sign-in">Sign in</a>.</p>
+    <p class="mt-6 text-sm text-[#5e5e5e]">Already have an account? <a class="text-action" href="/account/sign-in">Sign in</a>.</p>
 </main>
 
 @code {

@@ -9,7 +9,7 @@
     @if (Status == "confirmed" || Status == "invalid-link")
     {
         <div class="mt-6"><AccountStatus Status="@Status" /></div>
-        <p class="mt-6 text-sm"><a class="font-semibold text-[#1b1b1b] underline" href="/account/sign-in">Go to sign in</a></p>
+        <p class="mt-6 text-sm"><a class="text-action" href="/account/sign-in">Go to sign in</a></p>
     }
     else if (string.IsNullOrWhiteSpace(User) || string.IsNullOrWhiteSpace(Token))
     {
@@ -22,7 +22,7 @@
             <AntiforgeryToken />
             <input name="user" type="hidden" value="@User" />
             <input name="token" type="hidden" value="@Token" />
-            <button class="min-h-12 w-full bg-black px-4 font-semibold text-white" type="submit">Confirm email</button>
+            <button class="primary-action w-full" type="submit">Confirm email</button>
         </form>
     }
 </main>
