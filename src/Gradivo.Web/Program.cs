@@ -13,6 +13,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddGradivoAccountRateLimiting();
 builder.Services.AddScoped<GuestAssessmentSession>();
 builder.Services.AddScoped<IAuthenticatedUserAccessor, BlazorAuthenticatedUserAccessor>();
 
@@ -44,6 +45,8 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

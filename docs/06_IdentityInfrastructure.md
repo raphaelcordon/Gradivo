@@ -1,6 +1,8 @@
 # Identity infrastructure
 
-Iteration 09B prepares Gradivo for account functionality without adding account pages, endpoints, learner history, or persistent assessment attempts.
+Iterations 09B through 09D prepare and harden Gradivo account functionality without adding learner history or persistent assessment attempts.
+
+This document is reconciled with the Iteration 08 and 09A anonymous-assessment work: those guest flows remain public and in-memory. It supersedes the earlier future-tense notes for the 09B and 09C Identity/account work, which are now delivered.
 
 ## Ownership boundary
 
@@ -20,7 +22,8 @@ The initial display name is the trusted Identity username, trimmed to the existi
 - confirmed email required for Identity sign-in and learner eligibility;
 - a 24-hour data-protection token lifespan;
 - security-stamp validation every 30 minutes; and
-- the secure, HTTP-only `Gradivo.Identity` cookie with `SameSite=Lax`, a 14-day sliding expiry, and `SecurePolicy=Always`.
+- the secure, HTTP-only `Gradivo.Identity` cookie with `SameSite=Lax`, a 14-day sliding expiry, and `SecurePolicy=Always`; and
+- fixed-window, client-IP rate limits on registration (5 per 10 minutes), sign-in (10 per 5 minutes), and confirmation-resend/password-recovery requests (3 per 15 minutes).
 
 `SecurePolicy=Always` intentionally requires the HTTPS launch profile in local development. No development HTTP or email-confirmation bypass is configured. Email delivery and account pages are Iteration 09C work.
 
@@ -44,4 +47,4 @@ The public guest assessment remains in-memory and does not invoke learner provis
 
 Set `GRADIVO_IDENTITY_INTEGRATION_CONNECTION` only to a disposable PostgreSQL database that already has Gradivo scripts `001`, `002`, and `003` applied. When the variable is absent, the integration test methods return without exercising PostgreSQL. The fixture creates uniquely prefixed test users and removes their learners before deleting those users during cleanup.
 
-Iteration 09C must add the HTTP account endpoints or established Identity account UI, email delivery, confirmation flows, and sign-out behavior. It must not issue cookies from an established Blazor circuit.
+Iteration 09C delivered the HTTP account endpoints, email delivery, confirmation flows, and sign-out behavior. Iteration 09D adds account-abuse resistance and does not issue cookies from an established Blazor circuit.

@@ -4,6 +4,7 @@ using Gradivo.Application.Identity;
 using Gradivo.Infrastructure.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
@@ -11,14 +12,25 @@ namespace Gradivo.Web.Authentication;
 
 public static class AccountEndpointRouteBuilderExtensions
 {
+    // Generated once with PasswordHasher<ApplicationUser>.HashPassword and kept fixed for unknown-account work.
+    private const string DummyPasswordHash = "AQAAAAIAAYagAAAAEHymMhJ1P3MFevEk7MoRPruzaa30twSAl2egtzUGf2ddusYICIRoEv04xqJ50GM0kw==";
+
     public static IEndpointRouteBuilder MapGradivoAccountEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/account/actions/register", RegisterAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
-        endpoints.MapPost("/account/actions/sign-in", SignInAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
+        endpoints.MapPost("/account/actions/register", RegisterAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireRateLimiting(AccountRateLimitPolicies.Registration);
+        endpoints.MapPost("/account/actions/sign-in", SignInAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireRateLimiting(AccountRateLimitPolicies.SignIn);
         endpoints.MapPost("/account/actions/sign-out", SignOutAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
-        endpoints.MapPost("/account/actions/resend-confirmation", ResendConfirmationAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
+        endpoints.MapPost("/account/actions/resend-confirmation", ResendConfirmationAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireRateLimiting(AccountRateLimitPolicies.EmailRequest);
         endpoints.MapPost("/account/actions/confirm-email", ConfirmEmailAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
-        endpoints.MapPost("/account/actions/forgot-password", ForgotPasswordAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
+        endpoints.MapPost("/account/actions/forgot-password", ForgotPasswordAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireRateLimiting(AccountRateLimitPolicies.EmailRequest);
         endpoints.MapPost("/account/actions/reset-password", ResetPasswordAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
 
         return endpoints;
@@ -46,9 +58,12 @@ public static class AccountEndpointRouteBuilderExtensions
         var result = await userManager.CreateAsync(user, password);
         if (!result.Succeeded)
         {
-            return AccountRedirect("/account/register", result.Errors.Any(error => error.Code.Contains("Duplicate", StringComparison.OrdinalIgnoreCase))
-                ? "duplicate-email"
-                : "password-rejected");
+            // A duplicate address must be indistinguishable from a successful registration request.
+            return AccountRedirect(
+                "/account/sign-in",
+                result.Errors.Any(error => error.Code.Contains("Duplicate", StringComparison.OrdinalIgnoreCase))
+                    ? "registration-complete"
+                    : "password-rejected");
         }
 
         try
@@ -73,7 +88,8 @@ public static class AccountEndpointRouteBuilderExtensions
     private static async Task<IResult> SignInAsync(
         HttpContext context,
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        IPasswordHasher<ApplicationUser> passwordHasher)
     {
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var email = form["email"].ToString().Trim();
@@ -83,7 +99,8 @@ public static class AccountEndpointRouteBuilderExtensions
         var user = IsValidEmail(email) ? await userManager.FindByEmailAsync(email) : null;
         if (user is null)
         {
-            return AccountRedirect("/account/sign-in", "sign-in-failed", returnUrl);
+            _ = VerifyDummyPasswordHash(passwordHasher, password);
+            return AccountRedirect("/account/sign-in", GetSignInFailureStatus(null), returnUrl);
         }
 
         var result = await signInManager.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
@@ -92,7 +109,7 @@ public static class AccountEndpointRouteBuilderExtensions
             return Results.LocalRedirect(returnUrl ?? "/");
         }
 
-        return AccountRedirect("/account/sign-in", result.IsLockedOut ? "locked-out" : "sign-in-failed", returnUrl);
+        return AccountRedirect("/account/sign-in", GetSignInFailureStatus(result), returnUrl);
     }
 
     private static async Task<IResult> SignOutAsync(HttpContext context, SignInManager<ApplicationUser> signInManager)
@@ -220,7 +237,17 @@ public static class AccountEndpointRouteBuilderExtensions
         }
 
         var result = await userManager.ResetPasswordAsync(user, token, password);
-        return AccountRedirect(result.Succeeded ? "/account/sign-in" : "/account/reset-password", result.Succeeded ? "password-reset" : "invalid-link");
+        if (result.Succeeded)
+        {
+            return AccountRedirect("/account/sign-in", "password-reset");
+        }
+
+        if (ShouldPreserveResetToken(result.Errors))
+        {
+            return AccountRedirect("/account/reset-password", "password-rejected", null, userId, token);
+        }
+
+        return AccountRedirect("/account/reset-password", "invalid-link");
     }
 
     private static IResult AccountRedirect(string path, string status, string? returnUrl = null, Guid? userId = null, string? token = null)
@@ -261,6 +288,16 @@ public static class AccountEndpointRouteBuilderExtensions
 
     private static string Encode(string value) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(value));
     private static string Decode(string value) => Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(value));
+    internal static PasswordVerificationResult VerifyDummyPasswordHash(
+        IPasswordHasher<ApplicationUser> passwordHasher,
+        string password) =>
+        passwordHasher.VerifyHashedPassword(new ApplicationUser(), DummyPasswordHash, password);
+    internal static string GetSignInFailureStatus(SignInResult? result) =>
+        result?.IsLockedOut == true ? "locked-out" : "sign-in-failed";
+    internal static bool ShouldPreserveResetToken(IEnumerable<IdentityError> errors) =>
+        IsPasswordPolicyFailure(errors);
+    internal static bool IsPasswordPolicyFailure(IEnumerable<IdentityError> errors) =>
+        errors.Any(error => error.Code.StartsWith("Password", StringComparison.Ordinal));
     private static bool IsValidEmail(string value) => new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(value);
     private static string? GetSafeReturnUrl(string? returnUrl) =>
         !string.IsNullOrWhiteSpace(returnUrl) && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") && !returnUrl.StartsWith("/\\")
