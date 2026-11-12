@@ -9,7 +9,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 
@@ -74,6 +73,8 @@ public static class DependencyInjection
         services.AddScoped<ICurriculumQueryService, CurriculumQueryService>();
         services.AddScoped<IAssessmentQuestionService, AssessmentQuestionService>();
         services.AddScoped<IAuthenticatedLearnerService, AuthenticatedLearnerService>();
+        services.Configure<EmailDeliveryOptions>(configuration.GetSection(EmailDeliveryOptions.SectionName));
+        services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
 
         return services;
     }

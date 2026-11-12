@@ -1,0 +1,25 @@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <p class="border border-[#c6c6c6] bg-[#f9f9f9] px-4 py-3 text-sm text-[#1b1b1b]" role="status" aria-live="polite">@Message</p>
+}
+
+@code {
+    [Parameter] public string? Status { get; set; }
+
+    private string? Message => Status switch
+    {
+        "registration-complete" => "Your account was created. Check your email to confirm it before signing in.",
+        "confirmed" => "Your email address has been confirmed. You can now sign in.",
+        "invalid-link" => "This link is invalid or has expired. Request a new email to continue.",
+        "request-received" => "If the account is eligible, an email has been sent with the next step.",
+        "delivery-unavailable" => "We could not send email at the moment. Please try again later.",
+        "password-reset" => "Your password has been reset. You can now sign in.",
+        "signed-out" => "You have signed out.",
+        "locked-out" => "Sign-in is temporarily unavailable. Please try again later.",
+        "sign-in-failed" => "Sign-in was not successful. Check your details and email confirmation status.",
+        "duplicate-email" => "An account with that email address may already exist.",
+        "password-rejected" => "The password does not meet the account security requirements.",
+        "invalid-input" => "Check the information you entered and try again.",
+        _ => null
+    };
+}

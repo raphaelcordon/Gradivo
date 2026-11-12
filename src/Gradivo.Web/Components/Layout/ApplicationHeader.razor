@@ -14,9 +14,11 @@
             <a class="hidden text-sm font-medium text-muted hover:text-primary sm:inline" href="/check">Start an assessment</a>
         }
     </div>
+    <AccountActions />
 </header>
 
 @code {
     private bool IsAssessmentRoute => new Uri(Navigation.Uri).AbsolutePath.Trim('/')
         .StartsWith("check", StringComparison.OrdinalIgnoreCase);
 }
+@using Gradivo.Web.Components.Account
