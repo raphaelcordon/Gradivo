@@ -1,11 +1,70 @@
 @page "/results"
+@page "/results/{SessionId:guid}"
 @rendermode InteractiveServer
-@inject Gradivo.Web.Assessment.GuestAssessmentSession Assessment
+@using Gradivo.Application.Assessments
+@using Gradivo.Domain.Enums
+@using Gradivo.Web.Assessment
+@using Microsoft.AspNetCore.Components.Authorization
+@inject GuestAssessmentSession GuestAssessment
+@inject IPersistentAssessmentService PersistentAssessment
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 
-@if (Assessment.IsComplete)
+@if (isLoading)
 {
-    <AssessmentSummary Summary="Assessment.GetSummary()" StartAgain="StartAgainAsync" />
+    <p class="text-zinc-700">Loading your assessment history…</p>
+}
+else if (isAuthenticated && selectedSession is { } session)
+{
+    <section class="mx-auto max-w-2xl">
+        <a class="secondary-action" href="/results">Back to assessment history</a>
+        <p class="mt-8 text-sm font-medium text-zinc-600">German A1.1 assessment</p>
+        <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Saved assessment summary</h1>
+        <p class="mt-4 text-zinc-700">Started @FormatDate(session.StartedAtUtc) · @FormatStatus(session.Status)</p>
+        <div class="mt-8 grid gap-4 sm:grid-cols-3">
+            <div class="rounded-lg bg-[#eff8ff] p-4"><p class="text-sm text-zinc-600">Answered</p><p class="mt-1 text-2xl font-semibold">@session.AnsweredQuestionCount / @session.TotalQuestionCount</p></div>
+            <div class="rounded-lg bg-[#ecfdf3] p-4"><p class="text-sm text-zinc-600">Correct</p><p class="mt-1 text-2xl font-semibold">@session.Questions.Count(question => question.IsCorrect == true)</p></div>
+            <div class="rounded-lg bg-[#fff5f4] p-4"><p class="text-sm text-zinc-600">Incorrect</p><p class="mt-1 text-2xl font-semibold">@session.Questions.Count(question => question.IsCorrect == false)</p></div>
+        </div>
+        <h2 class="mt-10 font-brand text-2xl font-semibold">Question results</h2>
+        <ol class="mt-4 space-y-3">
+            @foreach (var question in session.Questions)
+            {
+                <li class="rounded-lg border border-zinc-200 p-4">
+                    <p class="font-medium">@question.Prompt</p>
+                    <p class="mt-2 text-sm text-zinc-600">@(question.IsAnswered ? (question.IsCorrect == true ? "Correct" : "Incorrect") : "Not answered")</p>
+                </li>
+            }
+        </ol>
+    </section>
+}
+else if (isAuthenticated)
+{
+    <section class="mx-auto max-w-2xl">
+        <p class="text-sm font-medium text-zinc-600">Your account</p>
+        <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Assessment history</h1>
+        @if (sessions.Count == 0)
+        {
+            <p class="mt-4 text-zinc-700">You have not saved an assessment yet.</p>
+            <a class="primary-action mt-8" href="/check">Start an assessment</a>
+        }
+        else
+        {
+            <div class="mt-8 space-y-3">
+                @foreach (var item in sessions)
+                {
+                    <a class="block rounded-lg border border-zinc-200 p-5 transition hover:border-[#155eef]" href="@($"/results/{item.Id}")">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2"><span class="font-semibold">German A1.1</span><span class="text-sm text-zinc-600">@FormatStatus(item.Status)</span></div>
+                        <p class="mt-2 text-sm text-zinc-700">@FormatDate(item.StartedAtUtc) · @item.AnsweredQuestionCount of @item.TotalQuestionCount answered</p>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+}
+else if (GuestAssessment.IsComplete)
+{
+    <AssessmentSummary Summary="GuestAssessment.GetSummary()" StartAgain="StartAgainAsync" />
 }
 else
 {
@@ -17,9 +76,43 @@ else
 }
 
 @code {
+    [Parameter]
+    public Guid? SessionId { get; set; }
+
+    private IReadOnlyList<PersistentAssessmentSessionDto> sessions = [];
+    private PersistentAssessmentSessionDto? selectedSession;
+    private bool isAuthenticated;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        isAuthenticated = authenticationState.User.Identity?.IsAuthenticated == true;
+
+        if (isAuthenticated)
+        {
+            selectedSession = SessionId.HasValue
+                ? await PersistentAssessment.GetSessionAsync(SessionId.Value)
+                : null;
+            sessions = SessionId.HasValue ? [] : await PersistentAssessment.GetSessionsAsync();
+        }
+
+        isLoading = false;
+    }
+
     private Task StartAgainAsync()
     {
         Navigation.NavigateTo("/check");
         return Task.CompletedTask;
     }
+
+    private static string FormatDate(DateTimeOffset timestamp) => timestamp.LocalDateTime.ToString("d MMM yyyy · HH:mm");
+
+    private static string FormatStatus(AssessmentSessionStatus status) => status switch
+    {
+        AssessmentSessionStatus.InProgress => "In progress",
+        AssessmentSessionStatus.Completed => "Completed",
+        AssessmentSessionStatus.Abandoned => "Abandoned",
+        _ => status.ToString()
+    };
 }

@@ -1,6 +1,31 @@
-<section class="mt-8 border-l-4 @(IsCorrect ? "border-[#237a46] bg-[#f3fbf5]" : "border-[#b42318] bg-[#fff5f4]") p-5" aria-live="polite">
-    <h2 class="font-brand text-xl font-semibold"><span aria-hidden="true">@(IsCorrect ? "✓" : "!")</span> @(IsCorrect ? "Correct" : "Incorrect")</h2>
-    @if (!string.IsNullOrWhiteSpace(Explanation)) { <p class="mt-3 max-w-prose text-zinc-700">@Explanation</p> }
-    <button class="primary-action mt-6" @onclick="Next">Continue</button>
+<section class="mt-8 border-l-4 p-6 @(IsCorrect ? "border-[#067647] bg-[#f0fdf4]" : "border-[#b42318] bg-[#fff5f4]")" role="status">
+    <h2 class="text-lg font-semibold">@(IsCorrect ? "✓ Correct" : "Not quite")</h2>
+
+    @if (!string.IsNullOrWhiteSpace(Explanation))
+    {
+        <p class="mt-3 text-zinc-700">@Explanation</p>
+    }
+
+    <button class="primary-action mt-6" @ref="continueButton" @onclick="Next">Continue</button>
 </section>
-@code { [Parameter, EditorRequired] public bool IsCorrect { get; set; } [Parameter] public string? Explanation { get; set; } [Parameter, EditorRequired] public EventCallback Next { get; set; } }
+
+@code {
+    [Parameter]
+    public bool IsCorrect { get; set; }
+
+    [Parameter]
+    public string? Explanation { get; set; }
+
+    [Parameter]
+    public EventCallback Next { get; set; }
+
+    private ElementReference continueButton;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await continueButton.FocusAsync();
+        }
+    }
+}

@@ -147,6 +147,22 @@ internal sealed class PersistentAssessmentService(
         return session is null ? null : ToDto(session);
     }
 
+    public async Task<IReadOnlyList<PersistentAssessmentSessionDto>> GetSessionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+
+        var sessions = await dbContext.AssessmentSessions
+            .AsNoTracking()
+            .Include(session => session.AssessmentSessionQuestions)
+            .ThenInclude(question => question.QuestionAttempt)
+            .Where(session => session.LearnerId == learner.LearnerId)
+            .OrderByDescending(session => session.StartedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        return sessions.Select(ToDto).ToList();
+    }
+
     public async Task<PersistentAssessmentSessionDto> AbandonAsync(
         Guid sessionId,
         CancellationToken cancellationToken = default)

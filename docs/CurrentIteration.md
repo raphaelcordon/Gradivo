@@ -1,9 +1,9 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **10C — Authenticated Blazor Assessment Integration**  
+**Active milestone:** Iteration **10D — Learner Assessment History and Historical Summaries**  
 **Status:** **IN PROGRESS**  
-**Next planned work:** Complete the authenticated assessment journey and its manual verification.
+**Next planned work:** Complete learner-facing history and historical-summary verification.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -186,6 +186,23 @@ Keep 10B.1 open until its full acceptance criteria are satisfied.
 Before 10C can be accepted, the project owner must build and manually verify
 both routes: a signed-out guest journey remains unsaved, and a signed-in learner
 can leave and return to the same persisted assessment with submitted attempts.
+
+## 10C acceptance and 10D start
+
+The project owner verified the authenticated resume, restart and abandonment
+journeys, and confirmed that the cancellation-token warnings were resolved.
+10C is therefore accepted. Iteration 10D now adds account-scoped assessment
+history at `/results` and read-only historical summaries at `/results/{id}`.
+It preserves guest results as session-only and does not introduce mastery,
+adaptive assessment or dashboard calculations.
+
+An authenticated visit to `/check` resumes an existing in-progress session but
+does not create one. Starting a new persisted assessment requires the learner's
+explicit action.
+
+The final question shows its correctness feedback before the learner continues
+to the saved summary. That summary links to the historical result rather than
+enrolling the learner in another assessment.
 
 ## Acceptance gate
 

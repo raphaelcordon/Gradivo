@@ -1,8 +1,5 @@
 @page "/check"
 @rendermode InteractiveServer
-@using Gradivo.Application.Assessments
-@using Gradivo.Application.Questions
-@using Gradivo.Domain.Enums
 @using Gradivo.Web.Assessment
 @using Microsoft.AspNetCore.Components.Authorization
 @inject GuestAssessmentSession GuestAssessment
@@ -24,7 +21,9 @@ else if (loadFailed)
         <a class="secondary-action mt-6" href="/">Return to overview</a>
     </section>
 }
-else if (usePersistentAssessment && persistentSession?.Status == AssessmentSessionStatus.Completed)
+else if (usePersistentAssessment
+         && persistentSession?.Status == AssessmentSessionStatus.Completed
+         && CurrentPersistentQuestion is null)
 {
     <section class="mx-auto max-w-2xl">
         <p class="text-sm font-medium text-zinc-600">German A1.1 assessment</p>
@@ -38,7 +37,7 @@ else if (usePersistentAssessment && persistentSession?.Status == AssessmentSessi
         <p class="mt-6 border-l-4 border-[#155eef] bg-[#eff8ff] p-4 text-sm text-[#1849a9]">
             Your progress has been saved to your account.
         </p>
-        <button class="primary-action mt-8" @onclick="StartAgainAsync">Start another assessment</button>
+        <a class="primary-action mt-8" href="@($"/results/{persistentSession.Id}")">View saved assessment</a>
     </section>
 }
 else if (usePersistentAssessment && assessmentWasAbandoned)
@@ -49,6 +48,15 @@ else if (usePersistentAssessment && assessmentWasAbandoned)
         <p class="mt-4 text-zinc-700">Your unfinished assessment has been saved as abandoned.</p>
         <button class="primary-action mt-8" @onclick="StartAgainAsync">Start a new assessment</button>
         <a class="secondary-action mt-4" href="/">Return to overview</a>
+    </section>
+}
+else if (usePersistentAssessment && persistentSession is null)
+{
+    <section class="mx-auto max-w-2xl">
+        <p class="text-sm font-medium text-zinc-600">German A1.1 assessment</p>
+        <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Ready when you are</h1>
+        <p class="mt-4 text-zinc-700">Start a new assessment when you are ready to save your progress.</p>
+        <button class="primary-action mt-8" @onclick="StartPersistentAssessmentAsync">Start assessment</button>
     </section>
 }
 else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQuestion)
@@ -87,7 +95,7 @@ else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQ
                 else
                 {
                     <label class="block text-sm font-semibold text-muted" for="fill-answer">Your answer</label>
-                    <input id="fill-answer" class="input-control mt-3 text-lg" @bind="submittedText" autocomplete="off" />
+                    <input id="fill-answer" class="input-control mt-3 text-lg" @ref="writtenAnswerInput" @bind="submittedText" autocomplete="off" />
                 }
 
                 <AssessmentError Message="@errorMessage" />
@@ -132,7 +140,7 @@ else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } gues
                 else
                 {
                     <label class="block text-sm font-semibold text-muted" for="fill-answer">Your answer</label>
-                    <input id="fill-answer" class="input-control mt-3 text-lg" @bind="submittedText" autocomplete="off" />
+                    <input id="fill-answer" class="input-control mt-3 text-lg" @ref="writtenAnswerInput" @bind="submittedText" autocomplete="off" />
                 }
 
                 <AssessmentError Message="@errorMessage" />
@@ -147,7 +155,7 @@ else
 }
 
 @code {
-    private readonly Dictionary<Guid, PersistentAssessmentResponse> persistentResponses = [];
+    private readonly Dictionary<Guid, PersistentAssessmentResponse> _persistentResponses = [];
 
     private PersistentAssessmentSessionDto? persistentSession;
     private Guid? persistentCurrentQuestionId;
@@ -159,6 +167,7 @@ else
     private Guid? selectedOptionId;
     private string? submittedText;
     private string? errorMessage;
+    private ElementReference writtenAnswerInput;
 
     private PersistentAssessmentQuestionDto? CurrentPersistentQuestion => persistentSession?.Questions.SingleOrDefault(
         question => question.Id == persistentCurrentQuestionId);
@@ -166,6 +175,14 @@ else
     protected override async Task OnInitializedAsync()
     {
         await LoadAssessmentAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsWrittenQuestionVisible && !isSubmitting)
+        {
+            await writtenAnswerInput.FocusAsync();
+        }
     }
 
     private async Task LoadAssessmentAsync()
@@ -182,9 +199,11 @@ else
 
             if (usePersistentAssessment)
             {
-                persistentSession = await PersistentAssessment.StartOrGetActiveAsync(GermanA11Assessment.LanguageLevelId);
-                persistentCurrentQuestionId = persistentSession.Questions.FirstOrDefault(question => !question.IsAnswered)?.Id;
-                persistentResponses.Clear();
+                persistentSession = (await PersistentAssessment.GetSessionsAsync())
+                    .FirstOrDefault(session => session.Status == AssessmentSessionStatus.InProgress);
+                persistentCurrentQuestionId = persistentSession?.Questions
+                    .FirstOrDefault(question => !question.IsAnswered)?.Id;
+                _persistentResponses.Clear();
             }
             else
             {
@@ -218,7 +237,7 @@ else
                 question.Id,
                 CreateResponse(question.Kind));
 
-            persistentResponses[question.Id] = new PersistentAssessmentResponse(
+            _persistentResponses[question.Id] = new PersistentAssessmentResponse(
                 submission.IsCorrect,
                 submission.Explanation);
 
@@ -299,7 +318,32 @@ else
         errorMessage = null;
     }
 
-    private Task StartAgainAsync() => LoadAssessmentAsync();
+    private Task StartAgainAsync() => usePersistentAssessment
+        ? StartPersistentAssessmentAsync()
+        : LoadAssessmentAsync();
+
+    private async Task StartPersistentAssessmentAsync()
+    {
+        isLoading = true;
+        loadFailed = false;
+        errorMessage = null;
+
+        try
+        {
+            persistentSession = await PersistentAssessment.StartOrGetActiveAsync(GermanA11Assessment.LanguageLevelId);
+            persistentCurrentQuestionId = persistentSession.Questions.FirstOrDefault(question => !question.IsAnswered)?.Id;
+            _persistentResponses.Clear();
+            assessmentWasAbandoned = false;
+        }
+        catch
+        {
+            loadFailed = true;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
 
     private async Task RestartPersistentAssessmentAsync()
     {
@@ -307,7 +351,7 @@ else
 
         if (assessmentWasAbandoned)
         {
-            await LoadAssessmentAsync();
+            await StartPersistentAssessmentAsync();
         }
     }
 
@@ -325,7 +369,7 @@ else
         {
             persistentSession = await PersistentAssessment.AbandonAsync(persistentSession.Id);
             persistentCurrentQuestionId = null;
-            persistentResponses.Clear();
+            _persistentResponses.Clear();
             assessmentWasAbandoned = true;
         }
         catch (PersistentAssessmentNotFoundException)
@@ -343,7 +387,14 @@ else
     }
 
     private PersistentAssessmentResponse? GetPersistentResponse(Guid questionId) =>
-        persistentResponses.GetValueOrDefault(questionId);
+        _persistentResponses.GetValueOrDefault(questionId);
+
+    private bool IsWrittenQuestionVisible =>
+        usePersistentAssessment
+            ? CurrentPersistentQuestion is { Kind: QuestionKind.FillBlank } persistentQuestion
+              && GetPersistentResponse(persistentQuestion.Id) is null
+            : GuestAssessment.CurrentQuestion is { Kind: QuestionKind.FillBlank }
+              && GuestAssessment.CurrentResponse is null;
 
     private sealed record PersistentAssessmentResponse(bool IsCorrect, string? Explanation);
 }

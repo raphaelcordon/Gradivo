@@ -7,6 +7,7 @@ public interface IPersistentAssessmentService
 {
     Task<PersistentAssessmentSessionDto> StartOrGetActiveAsync(Guid languageLevelId, CancellationToken cancellationToken = default);
     Task<PersistentAssessmentSessionDto?> GetSessionAsync(Guid sessionId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PersistentAssessmentSessionDto>> GetSessionsAsync(CancellationToken cancellationToken = default);
     Task<PersistentAssessmentSessionDto> AbandonAsync(Guid sessionId, CancellationToken cancellationToken = default);
     Task<PersistentAssessmentSubmissionDto> SubmitAnswerAsync(Guid sessionId, Guid assignedQuestionId, QuestionResponse response, CancellationToken cancellationToken = default);
 }
