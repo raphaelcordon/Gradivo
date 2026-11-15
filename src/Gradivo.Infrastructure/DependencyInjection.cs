@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthorizationHandler, ConfirmedEmailHandler>();
         services.AddScoped<ICurriculumQueryService, CurriculumQueryService>();
         services.AddScoped<IAssessmentQuestionService, AssessmentQuestionService>();
+        services.AddScoped<IPersistentAssessmentService, PersistentAssessmentService>();
         services.AddScoped<IAuthenticatedLearnerService, AuthenticatedLearnerService>();
         services.Configure<EmailDeliveryOptions>(configuration.GetSection(EmailDeliveryOptions.SectionName));
         services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();

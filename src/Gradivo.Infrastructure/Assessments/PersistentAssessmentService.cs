@@ -1,0 +1,75 @@
+using System.Text.Json;
+using Gradivo.Application.Assessments;
+using Gradivo.Application.Identity;
+using Gradivo.Application.Questions;
+using Gradivo.Data;
+using Gradivo.Data.Entities;
+using Gradivo.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace Gradivo.Infrastructure.Assessments;
+
+internal sealed class PersistentAssessmentService(
+    GradivoDbContext dbContext,
+    IAuthenticatedLearnerService authenticatedLearnerService,
+    IQuestionEvaluator evaluator) : IPersistentAssessmentService
+{
+    public async Task<PersistentAssessmentSessionDto> StartOrGetActiveAsync(Guid languageLevelId, CancellationToken cancellationToken = default)
+    {
+        var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+        var active = await LoadSessionAsync(learner.LearnerId, languageLevelId, null, cancellationToken);
+        if (active is not null) return ToDto(active);
+
+        var levelExists = await dbContext.LanguageLevels.AnyAsync(level => level.Id == languageLevelId && level.IsPublished && level.ArchivedAtUtc == null && level.Language.IsPublished && level.Language.ArchivedAtUtc == null, cancellationToken);
+        if (!levelExists) throw new PersistentAssessmentNotFoundException();
+        var questions = await dbContext.Questions.Where(question => question.IsPublished && question.ArchivedAtUtc == null && question.Language.IsPublished && question.Language.ArchivedAtUtc == null && (question.QuestionType == QuestionType.MultipleChoice || question.QuestionType == QuestionType.FillBlank) && question.QuestionLevels.Any(link => link.LanguageLevelId == languageLevelId)).Include(question => question.QuestionGrammarTopics).ThenInclude(link => link.GrammarTopic).OrderBy(question => question.SortOrder).ThenBy(question => question.Id).ToListAsync(cancellationToken);
+        if (questions.Count == 0) throw new InvalidOperationException("No eligible questions are available for this language level.");
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var session = new AssessmentSession { Id = Guid.CreateVersion7(), LearnerId = learner.LearnerId, LanguageLevelId = languageLevelId, Status = AssessmentSessionStatus.InProgress, StartedAtUtc = DateTimeOffset.UtcNow, CreatedAtUtc = DateTimeOffset.UtcNow };
+        foreach (var question in questions.Select((question, index) => new { question, index }))
+        {
+            var topics = question.question.QuestionGrammarTopics.Select(topic => new AssessmentSnapshotGrammarTopic(topic.GrammarTopicId, topic.GrammarTopic.Code, topic.GrammarTopic.Name, topic.Weight)).ToList();
+            var snapshot = new AssessmentQuestionSnapshot(AssessmentQuestionSnapshotSerializer.CurrentSchemaVersion, question.question.QuestionType, question.question.Prompt, question.question.GetQuestionConfiguration(), question.question.Explanation, question.question.Id, topics);
+            session.AssessmentSessionQuestions.Add(new AssessmentSessionQuestion { Id = Guid.CreateVersion7(), AssessmentSessionId = session.Id, SourceQuestionId = question.question.Id, Sequence = question.index + 1, Snapshot = AssessmentQuestionSnapshotSerializer.Serialize(snapshot), CreatedAtUtc = DateTimeOffset.UtcNow });
+        }
+        dbContext.AssessmentSessions.Add(session);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ToDto(session);
+    }
+
+    public async Task<PersistentAssessmentSessionDto?> GetSessionAsync(Guid sessionId, CancellationToken cancellationToken = default)
+    {
+        var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+        var session = await LoadSessionAsync(learner.LearnerId, null, sessionId, cancellationToken);
+        return session is null ? null : ToDto(session);
+    }
+
+    public async Task<PersistentAssessmentSubmissionDto> SubmitAnswerAsync(Guid sessionId, Guid assignedQuestionId, QuestionResponse response, CancellationToken cancellationToken = default)
+    {
+        var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var session = await LoadSessionAsync(learner.LearnerId, null, sessionId, cancellationToken) ?? throw new PersistentAssessmentNotFoundException();
+        var assigned = session.AssessmentSessionQuestions.SingleOrDefault(question => question.Id == assignedQuestionId) ?? throw new PersistentAssessmentNotFoundException();
+        if (assigned.QuestionAttempt is { } existing) { await transaction.CommitAsync(cancellationToken); return new PersistentAssessmentSubmissionDto(assigned.Id, false, existing.IsCorrect, existing.Score, AssessmentQuestionSnapshotSerializer.Deserialize(assigned.Snapshot).Explanation, session.Status, session.Status == AssessmentSessionStatus.Completed); }
+        if (session.Status != AssessmentSessionStatus.InProgress) throw new PersistentAssessmentTerminalException();
+        var snapshot = AssessmentQuestionSnapshotSerializer.Deserialize(assigned.Snapshot);
+        var evaluation = evaluator.Evaluate(snapshot.QuestionType, snapshot.Configuration, response);
+        var attempt = new QuestionAttempt { Id = Guid.CreateVersion7(), AssessmentSessionQuestionId = assigned.Id, Response = SerializeResponse(response), IsCorrect = evaluation.IsCorrect, Score = evaluation.Score, AnsweredAtUtc = DateTimeOffset.UtcNow, CreatedAtUtc = DateTimeOffset.UtcNow };
+        dbContext.QuestionAttempts.Add(attempt);
+        var answeredCount = session.AssessmentSessionQuestions.Count(question => question.QuestionAttempt is not null) + 1;
+        if (answeredCount == session.AssessmentSessionQuestions.Count) { session.Status = AssessmentSessionStatus.Completed; session.CompletedAtUtc = DateTimeOffset.UtcNow; session.UpdatedAtUtc = DateTimeOffset.UtcNow; }
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new PersistentAssessmentSubmissionDto(assigned.Id, true, evaluation.IsCorrect, evaluation.Score, snapshot.Explanation, session.Status, session.Status == AssessmentSessionStatus.Completed);
+    }
+
+    private Task<AssessmentSession?> LoadSessionAsync(Guid learnerId, Guid? languageLevelId, Guid? sessionId, CancellationToken cancellationToken) => dbContext.AssessmentSessions.Include(session => session.AssessmentSessionQuestions).ThenInclude(question => question.QuestionAttempt).Where(session => session.LearnerId == learnerId && (!languageLevelId.HasValue || session.LanguageLevelId == languageLevelId) && (!sessionId.HasValue || session.Id == sessionId) && (!languageLevelId.HasValue || session.Status == AssessmentSessionStatus.InProgress)).SingleOrDefaultAsync(cancellationToken);
+    private static string SerializeResponse(QuestionResponse response) => response switch { MultipleChoiceResponse choice => JsonSerializer.Serialize(new { kind = "multipleChoice", selectedOptionId = choice.SelectedOptionId }, JsonSerializerOptions.Web), FillBlankResponse blank => JsonSerializer.Serialize(new { kind = "fillBlank", submittedText = blank.SubmittedText }, JsonSerializerOptions.Web), _ => throw new InvalidOperationException("Unsupported response type.") };
+    private static PersistentAssessmentSessionDto ToDto(AssessmentSession session)
+    {
+        var questions = session.AssessmentSessionQuestions.OrderBy(question => question.Sequence).Select(question => { var snapshot = AssessmentQuestionSnapshotSerializer.Deserialize(question.Snapshot); var attempt = question.QuestionAttempt; return new PersistentAssessmentQuestionDto(question.Id, question.Sequence, snapshot.QuestionType == QuestionType.MultipleChoice ? QuestionKind.MultipleChoice : QuestionKind.FillBlank, snapshot.Prompt, snapshot.Configuration.Options?.Select(option => new AssessmentQuestionOptionDto(option.Id, option.Text)).ToList() ?? [], attempt is not null, attempt?.IsCorrect, attempt?.Score, attempt is null ? null : snapshot.Explanation, snapshot.GrammarTopics.Select(topic => topic.Name).ToList()); }).ToList();
+        return new PersistentAssessmentSessionDto(session.Id, session.LanguageLevelId, session.Status, session.StartedAtUtc, session.CompletedAtUtc, questions.Count, questions.Count(question => question.IsAnswered), questions);
+    }
+}
