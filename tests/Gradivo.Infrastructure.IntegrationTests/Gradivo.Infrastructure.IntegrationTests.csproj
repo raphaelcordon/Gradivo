@@ -13,11 +13,30 @@
     <ProjectReference Include="../../src/Gradivo.Web/Gradivo.Web.csproj" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageReference Include="xunit.v3" Version="4.0.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime;build;native;contentfiles;analyzers;buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../database/schema/001_initial_schema.sql"
+          Link="DatabaseScripts/001_schema_initial.sql"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/schema/002_identity_schema.sql"
+          Link="DatabaseScripts/002_schema_identity.sql"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/schema/003_learner_identity_fk.sql"
+          Link="DatabaseScripts/003_schema_learner_identity_fk.sql"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/content/001_german_a11_foundation.sql"
+          Link="DatabaseScripts/004_content_german_a11_foundation.sql"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/content/002_german_a11_questions.sql"
+          Link="DatabaseScripts/005_content_german_a11_questions.sql"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
