@@ -147,6 +147,40 @@ internal sealed class PersistentAssessmentService(
         return session is null ? null : ToDto(session);
     }
 
+    public async Task<PersistentAssessmentSessionDto> AbandonAsync(
+        Guid sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var lockAcquired = await LockOwnedSessionAsync(
+            sessionId,
+            learner.LearnerId,
+            cancellationToken);
+
+        if (!lockAcquired)
+        {
+            throw new PersistentAssessmentNotFoundException();
+        }
+
+        var session = await LoadSessionAsync(learner.LearnerId, null, sessionId, cancellationToken)
+            ?? throw new PersistentAssessmentNotFoundException();
+
+        if (session.Status == AssessmentSessionStatus.InProgress)
+        {
+            session.Status = AssessmentSessionStatus.Abandoned;
+            session.AbandonedAtUtc = DateTimeOffset.UtcNow;
+            session.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return ToDto(session);
+    }
+
     public async Task<PersistentAssessmentSubmissionDto> SubmitAnswerAsync(
         Guid sessionId,
         Guid assignedQuestionId,

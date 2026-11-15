@@ -12,7 +12,7 @@ public sealed class PostgreSqlFixtureTests(PostgreSqlFixture fixture)
         var connectionString = await fixture.CreateDatabaseAsync();
 
         await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
 
         await using var command = new NpgsqlCommand(
             """
@@ -21,7 +21,8 @@ public sealed class PostgreSqlFixtureTests(PostgreSqlFixture fixture)
             WHERE table_schema = 'public';
             """,
             connection);
-        var publicTableCount = Convert.ToInt64(await command.ExecuteScalarAsync());
+        var publicTableCount = Convert.ToInt64(
+            await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(17, publicTableCount);
     }

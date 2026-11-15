@@ -1,0 +1,9 @@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <p class="mt-4 border-l-4 border-[#b42318] bg-[#fff5f4] p-3 text-sm text-[#5c1510]" role="alert">@Message</p>
+}
+
+@code {
+    [Parameter]
+    public string? Message { get; set; }
+}

@@ -1,18 +1,349 @@
 @page "/check"
 @rendermode InteractiveServer
-@inject Gradivo.Web.Assessment.GuestAssessmentSession Assessment
-@if (isLoading) { <div class="flex min-h-40 flex-col items-center justify-center gap-4 text-zinc-700" role="status"><img class="h-14 w-14" src="assets/brand/gradivo-loader.svg" alt="" aria-hidden="true" /><p>Loading the assessment…</p></div> }
-else if (loadFailed) { <section class="mx-auto max-w-2xl border-l-4 border-[#b42318] bg-[#fff5f4] p-6" role="alert"><h1 class="font-brand text-2xl font-semibold">The assessment is unavailable</h1><p class="mt-3 text-zinc-700">Please try again later.</p><a class="secondary-action mt-6" href="/">Return to overview</a></section> }
-else if (Assessment.IsComplete) { <AssessmentSummary Summary="Assessment.GetSummary()" StartAgain="StartAgainAsync" /> }
-else if (Assessment.CurrentQuestion is { } question) { <section class="mx-auto max-w-2xl"><QuestionProgress Current="@(Assessment.CurrentIndex + 1)" Total="@Assessment.Questions.Count" /><p class="text-sm font-medium text-zinc-600">@(question.GrammarTopic ?? "German A1.1")</p><h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@question.Prompt</h1>
-@if (Assessment.CurrentResponse is { } response) { <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="question.Explanation" Next="MoveNext" /> }
-else { <EditForm Model="this" OnValidSubmit="SubmitAsync" class="mt-8">@if (question.Kind == QuestionKind.MultipleChoice) { <fieldset><legend class="text-sm font-semibold text-muted">Choose one answer</legend><div class="mt-4 space-y-3">@foreach (var option in question.Options) { <label class="answer-option"><input type="radio" name="answer" value="@option.Id" @onchange="() => selectedOptionId = option.Id" /><span>@option.Text</span></label> }</div></fieldset> } else { <label class="block text-sm font-semibold text-muted" for="fill-answer">Your answer</label><input id="fill-answer" class="input-control mt-3 text-lg" @bind="submittedText" autocomplete="off" /> }@if (!string.IsNullOrWhiteSpace(errorMessage)) { <p class="mt-4 border-l-4 border-[#b42318] bg-[#fff5f4] p-3 text-sm text-[#5c1510]" role="alert">@errorMessage</p> }<button class="primary-action mt-8" type="submit" disabled="@isSubmitting">@(isSubmitting ? "Checking…" : "Check answer")</button></EditForm> }
-</section> }
-else { <p class="text-zinc-700">No published German A1.1 assessment questions are available.</p> }
+@using Gradivo.Application.Assessments
+@using Gradivo.Application.Questions
+@using Gradivo.Domain.Enums
+@using Gradivo.Web.Assessment
+@using Microsoft.AspNetCore.Components.Authorization
+@inject GuestAssessmentSession GuestAssessment
+@inject IPersistentAssessmentService PersistentAssessment
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@if (isLoading)
+{
+    <div class="flex min-h-40 flex-col items-center justify-center gap-4 text-zinc-700" role="status">
+        <img class="h-14 w-14" src="assets/brand/gradivo-loader.svg" alt="" aria-hidden="true" />
+        <p>Loading the assessment…</p>
+    </div>
+}
+else if (loadFailed)
+{
+    <section class="mx-auto max-w-2xl border-l-4 border-[#b42318] bg-[#fff5f4] p-6" role="alert">
+        <h1 class="font-brand text-2xl font-semibold">The assessment is unavailable</h1>
+        <p class="mt-3 text-zinc-700">Please try again later.</p>
+        <a class="secondary-action mt-6" href="/">Return to overview</a>
+    </section>
+}
+else if (usePersistentAssessment && persistentSession?.Status == AssessmentSessionStatus.Completed)
+{
+    <section class="mx-auto max-w-2xl">
+        <p class="text-sm font-medium text-zinc-600">German A1.1 assessment</p>
+        <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Your assessment summary</h1>
+        <p class="mt-6 text-lg text-zinc-700">
+            You answered @persistentSession.AnsweredQuestionCount of @persistentSession.TotalQuestionCount questions.
+        </p>
+        <p class="mt-2 text-zinc-700">
+            @persistentSession.Questions.Count(question => question.IsCorrect == true) answers were correct.
+        </p>
+        <p class="mt-6 border-l-4 border-[#155eef] bg-[#eff8ff] p-4 text-sm text-[#1849a9]">
+            Your progress has been saved to your account.
+        </p>
+        <button class="primary-action mt-8" @onclick="StartAgainAsync">Start another assessment</button>
+    </section>
+}
+else if (usePersistentAssessment && assessmentWasAbandoned)
+{
+    <section class="mx-auto max-w-2xl">
+        <p class="text-sm font-medium text-zinc-600">German A1.1 assessment</p>
+        <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Assessment ended</h1>
+        <p class="mt-4 text-zinc-700">Your unfinished assessment has been saved as abandoned.</p>
+        <button class="primary-action mt-8" @onclick="StartAgainAsync">Start a new assessment</button>
+        <a class="secondary-action mt-4" href="/">Return to overview</a>
+    </section>
+}
+else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQuestion)
+{
+    <section class="mx-auto max-w-2xl">
+        <QuestionProgress Current="@(persistentSession!.AnsweredQuestionCount + 1)" Total="@persistentSession.TotalQuestionCount" />
+        <div class="mt-6 flex flex-wrap gap-3">
+            <button class="secondary-action" @onclick="RestartPersistentAssessmentAsync" disabled="@isSubmitting">Restart assessment</button>
+            <button class="secondary-action" @onclick="AbandonPersistentAssessmentAsync" disabled="@isSubmitting">Give up assessment</button>
+        </div>
+        <p class="text-sm font-medium text-zinc-600">@(persistentQuestion.GrammarTopics.FirstOrDefault() ?? "German A1.1")</p>
+        <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@persistentQuestion.Prompt</h1>
+
+        @if (GetPersistentResponse(persistentQuestion.Id) is { } response)
+        {
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="response.Explanation" Next="MoveNext" />
+        }
+        else
+        {
+            <EditForm Model="this" OnValidSubmit="SubmitPersistentAnswerAsync" class="mt-8">
+                @if (persistentQuestion.Kind == QuestionKind.MultipleChoice)
+                {
+                    <fieldset>
+                        <legend class="text-sm font-semibold text-muted">Choose one answer</legend>
+                        <div class="mt-4 space-y-3">
+                            @foreach (var option in persistentQuestion.Options)
+                            {
+                                <label class="answer-option">
+                                    <input type="radio" name="answer" value="@option.Id" @onchange="() => selectedOptionId = option.Id" />
+                                    <span>@option.Text</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                else
+                {
+                    <label class="block text-sm font-semibold text-muted" for="fill-answer">Your answer</label>
+                    <input id="fill-answer" class="input-control mt-3 text-lg" @bind="submittedText" autocomplete="off" />
+                }
+
+                <AssessmentError Message="@errorMessage" />
+                <button class="primary-action mt-8" type="submit" disabled="@isSubmitting">@(isSubmitting ? "Checking…" : "Check answer")</button>
+            </EditForm>
+        }
+    </section>
+}
+else if (!usePersistentAssessment && GuestAssessment.IsComplete)
+{
+    <AssessmentSummary Summary="GuestAssessment.GetSummary()" StartAgain="StartAgainAsync" />
+}
+else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } guestQuestion)
+{
+    <section class="mx-auto max-w-2xl">
+        <QuestionProgress Current="@(GuestAssessment.CurrentIndex + 1)" Total="@GuestAssessment.Questions.Count" />
+        <p class="text-sm font-medium text-zinc-600">@(guestQuestion.GrammarTopic ?? "German A1.1")</p>
+        <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@guestQuestion.Prompt</h1>
+
+        @if (GuestAssessment.CurrentResponse is { } response)
+        {
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="guestQuestion.Explanation" Next="MoveNext" />
+        }
+        else
+        {
+            <EditForm Model="this" OnValidSubmit="SubmitGuestAnswerAsync" class="mt-8">
+                @if (guestQuestion.Kind == QuestionKind.MultipleChoice)
+                {
+                    <fieldset>
+                        <legend class="text-sm font-semibold text-muted">Choose one answer</legend>
+                        <div class="mt-4 space-y-3">
+                            @foreach (var option in guestQuestion.Options)
+                            {
+                                <label class="answer-option">
+                                    <input type="radio" name="answer" value="@option.Id" @onchange="() => selectedOptionId = option.Id" />
+                                    <span>@option.Text</span>
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                else
+                {
+                    <label class="block text-sm font-semibold text-muted" for="fill-answer">Your answer</label>
+                    <input id="fill-answer" class="input-control mt-3 text-lg" @bind="submittedText" autocomplete="off" />
+                }
+
+                <AssessmentError Message="@errorMessage" />
+                <button class="primary-action mt-8" type="submit" disabled="@isSubmitting">@(isSubmitting ? "Checking…" : "Check answer")</button>
+            </EditForm>
+        }
+    </section>
+}
+else
+{
+    <p class="text-zinc-700">No published German A1.1 assessment questions are available.</p>
+}
+
 @code {
- private bool isLoading = true; private bool isSubmitting; private bool loadFailed; private Guid? selectedOptionId; private string? submittedText; private string? errorMessage;
- protected override async Task OnInitializedAsync() { try { await Assessment.StartAsync(); } catch { loadFailed = true; } finally { isLoading = false; } }
- private async Task SubmitAsync() { if (isSubmitting || Assessment.CurrentQuestion is not { } question || (question.Kind == QuestionKind.MultipleChoice && selectedOptionId is null)) return; isSubmitting = true; errorMessage = null; try { QuestionResponse response = question.Kind == QuestionKind.MultipleChoice ? new MultipleChoiceResponse(selectedOptionId) : new FillBlankResponse(submittedText); await Assessment.SubmitAsync(response); } catch (InvalidQuestionConfigurationException) { errorMessage = "This question cannot be checked because of a configuration problem."; } catch { errorMessage = "Your answer could not be checked. Please try again."; } finally { isSubmitting = false; } }
- private void MoveNext() { Assessment.MoveNext(); selectedOptionId = null; submittedText = null; }
- private async Task StartAgainAsync() { isLoading = true; loadFailed = false; try { await Assessment.StartAsync(); } catch { loadFailed = true; } finally { isLoading = false; } }
+    private readonly Dictionary<Guid, PersistentAssessmentResponse> persistentResponses = [];
+
+    private PersistentAssessmentSessionDto? persistentSession;
+    private Guid? persistentCurrentQuestionId;
+    private bool usePersistentAssessment;
+    private bool assessmentWasAbandoned;
+    private bool isLoading = true;
+    private bool isSubmitting;
+    private bool loadFailed;
+    private Guid? selectedOptionId;
+    private string? submittedText;
+    private string? errorMessage;
+
+    private PersistentAssessmentQuestionDto? CurrentPersistentQuestion => persistentSession?.Questions.SingleOrDefault(
+        question => question.Id == persistentCurrentQuestionId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAssessmentAsync();
+    }
+
+    private async Task LoadAssessmentAsync()
+    {
+        isLoading = true;
+        loadFailed = false;
+        errorMessage = null;
+        assessmentWasAbandoned = false;
+
+        try
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            usePersistentAssessment = authenticationState.User.Identity?.IsAuthenticated == true;
+
+            if (usePersistentAssessment)
+            {
+                persistentSession = await PersistentAssessment.StartOrGetActiveAsync(GermanA11Assessment.LanguageLevelId);
+                persistentCurrentQuestionId = persistentSession.Questions.FirstOrDefault(question => !question.IsAnswered)?.Id;
+                persistentResponses.Clear();
+            }
+            else
+            {
+                await GuestAssessment.StartAsync();
+            }
+        }
+        catch
+        {
+            loadFailed = true;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SubmitPersistentAnswerAsync()
+    {
+        if (isSubmitting || CurrentPersistentQuestion is not { } question || !HasAnswer(question.Kind))
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            var submission = await PersistentAssessment.SubmitAnswerAsync(
+                persistentSession!.Id,
+                question.Id,
+                CreateResponse(question.Kind));
+
+            persistentResponses[question.Id] = new PersistentAssessmentResponse(
+                submission.IsCorrect,
+                submission.Explanation);
+
+            persistentSession = await PersistentAssessment.GetSessionAsync(persistentSession.Id)
+                ?? throw new PersistentAssessmentNotFoundException();
+        }
+        catch (PersistentAssessmentTerminalException)
+        {
+            errorMessage = "This assessment is already complete and cannot accept another answer.";
+        }
+        catch (PersistentAssessmentNotFoundException)
+        {
+            loadFailed = true;
+        }
+        catch (InvalidQuestionConfigurationException)
+        {
+            errorMessage = "This question cannot be checked because of a configuration problem.";
+        }
+        catch
+        {
+            errorMessage = "Your answer could not be checked. Please try again.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task SubmitGuestAnswerAsync()
+    {
+        if (isSubmitting || GuestAssessment.CurrentQuestion is not { } question || !HasAnswer(question.Kind))
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            await GuestAssessment.SubmitAsync(CreateResponse(question.Kind));
+        }
+        catch (InvalidQuestionConfigurationException)
+        {
+            errorMessage = "This question cannot be checked because of a configuration problem.";
+        }
+        catch
+        {
+            errorMessage = "Your answer could not be checked. Please try again.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private bool HasAnswer(QuestionKind questionKind) =>
+        questionKind != QuestionKind.MultipleChoice || selectedOptionId is not null;
+
+    private QuestionResponse CreateResponse(QuestionKind questionKind) =>
+        questionKind == QuestionKind.MultipleChoice
+            ? new MultipleChoiceResponse(selectedOptionId)
+            : new FillBlankResponse(submittedText);
+
+    private void MoveNext()
+    {
+        if (usePersistentAssessment)
+        {
+            persistentCurrentQuestionId = persistentSession?.Questions.FirstOrDefault(question => !question.IsAnswered)?.Id;
+        }
+        else
+        {
+            GuestAssessment.MoveNext();
+        }
+
+        selectedOptionId = null;
+        submittedText = null;
+        errorMessage = null;
+    }
+
+    private Task StartAgainAsync() => LoadAssessmentAsync();
+
+    private async Task RestartPersistentAssessmentAsync()
+    {
+        await AbandonPersistentAssessmentAsync();
+
+        if (assessmentWasAbandoned)
+        {
+            await LoadAssessmentAsync();
+        }
+    }
+
+    private async Task AbandonPersistentAssessmentAsync()
+    {
+        if (isSubmitting || persistentSession is null)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+
+        try
+        {
+            persistentSession = await PersistentAssessment.AbandonAsync(persistentSession.Id);
+            persistentCurrentQuestionId = null;
+            persistentResponses.Clear();
+            assessmentWasAbandoned = true;
+        }
+        catch (PersistentAssessmentNotFoundException)
+        {
+            loadFailed = true;
+        }
+        catch
+        {
+            errorMessage = "Your assessment could not be ended. Please try again.";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private PersistentAssessmentResponse? GetPersistentResponse(Guid questionId) =>
+        persistentResponses.GetValueOrDefault(questionId);
+
+    private sealed record PersistentAssessmentResponse(bool IsCorrect, string? Explanation);
 }

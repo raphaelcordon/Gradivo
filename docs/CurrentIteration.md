@@ -1,9 +1,9 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **10B.2 — Coding Standards, Readability and Final Verification**  
+**Active milestone:** Iteration **10C — Authenticated Blazor Assessment Integration**  
 **Status:** **IN PROGRESS**  
-**Next planned work:** 10C authenticated Blazor assessment integration.
+**Next planned work:** Complete the authenticated assessment journey and its manual verification.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -163,6 +163,29 @@ Keep 10B.1 open until its full acceptance criteria are satisfied.
 - **10D:** Learner-facing resume, history and historical summaries.
 - Not approved here: adaptive assessment, AI grading, new question types,
   general mastery calculation, CEFR certification or dashboard expansion.
+
+## 10C implementation in progress
+
+- `/check` now selects its journey from the signed-in state: authenticated
+  learners use `IPersistentAssessmentService`; visitors continue to use the
+  existing `GuestAssessmentSession` unchanged.
+- The authenticated journey starts or resumes the learner's active German A1.1
+  session, submits answers through the persistent service, reloads the session
+  after a submission, and shows a saved completion summary. Learners can also
+  explicitly abandon an active session or abandon it and begin a new one.
+- The German A1.1 language-level identifier is the stable identifier supplied
+  by `database/content/001_german_a11_foundation.sql`; it is kept in one Web
+  layer value rather than being repeated in the page.
+- This work deliberately does not add learner-facing history or historical
+  summaries. Those remain part of 10D.
+- Tests that call an API accepting `CancellationToken` must pass
+  `TestContext.Current.CancellationToken`. The PostgreSQL fixture and
+  persistent-assessment integration tests follow this convention so xUnit can
+  cancel a running test promptly.
+
+Before 10C can be accepted, the project owner must build and manually verify
+both routes: a signed-out guest journey remains unsaved, and a signed-in learner
+can leave and return to the same persisted assessment with submitted attempts.
 
 ## Acceptance gate
 

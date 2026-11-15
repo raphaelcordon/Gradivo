@@ -19,13 +19,13 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     public async Task StartOrGetActiveAsync_returns_one_persisted_session_with_all_eligible_assignments()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var provider = CreateServiceProvider(connectionString, learnerId);
         var service = provider.GetRequiredService<IPersistentAssessmentService>();
-        var languageLevelId = await GetPublishedLanguageLevelIdAsync(provider);
+        var languageLevelId = await GetPublishedLanguageLevelIdAsync(provider, TestContext.Current.CancellationToken);
 
-        var first = await service.StartOrGetActiveAsync(languageLevelId);
-        var second = await service.StartOrGetActiveAsync(languageLevelId);
+        var first = await service.StartOrGetActiveAsync(languageLevelId, TestContext.Current.CancellationToken);
+        var second = await service.StartOrGetActiveAsync(languageLevelId, TestContext.Current.CancellationToken);
 
         Assert.Equal(first.Id, second.Id);
         Assert.NotEmpty(first.Questions);
@@ -34,7 +34,9 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
         await using var scope = provider.CreateAsyncScope();
         var storedCount = await scope.ServiceProvider.GetRequiredService<GradivoDbContext>()
             .AssessmentSessionQuestions
-            .CountAsync(question => question.AssessmentSessionId == first.Id);
+            .CountAsync(
+                question => question.AssessmentSessionId == first.Id,
+                TestContext.Current.CancellationToken);
 
         Assert.Equal(first.Questions.Count, storedCount);
     }
@@ -43,20 +45,24 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     public async Task SubmitAnswerAsync_preserves_the_first_attempt_across_retries_and_completes_the_session()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var provider = CreateServiceProvider(connectionString, learnerId);
         var service = provider.GetRequiredService<IPersistentAssessmentService>();
-        var session = await service.StartOrGetActiveAsync(await GetPublishedLanguageLevelIdAsync(provider));
+        var session = await service.StartOrGetActiveAsync(
+            await GetPublishedLanguageLevelIdAsync(provider, TestContext.Current.CancellationToken),
+            TestContext.Current.CancellationToken);
         var firstQuestion = session.Questions[0];
 
         var accepted = await service.SubmitAnswerAsync(
             session.Id,
             firstQuestion.Id,
-            new FillBlankResponse("first answer"));
+            new FillBlankResponse("first answer"),
+            TestContext.Current.CancellationToken);
         var retried = await service.SubmitAnswerAsync(
             session.Id,
             firstQuestion.Id,
-            new FillBlankResponse("different answer"));
+            new FillBlankResponse("different answer"),
+            TestContext.Current.CancellationToken);
 
         Assert.True(accepted.AcceptedNow);
         Assert.False(retried.AcceptedNow);
@@ -65,10 +71,10 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
 
         foreach (var question in session.Questions.Skip(1))
         {
-            await service.SubmitAnswerAsync(session.Id, question.Id, new FillBlankResponse("answer"));
+            await service.SubmitAnswerAsync(session.Id, question.Id, new FillBlankResponse("answer"), TestContext.Current.CancellationToken);
         }
 
-        var completed = await service.GetSessionAsync(session.Id);
+        var completed = await service.GetSessionAsync(session.Id, TestContext.Current.CancellationToken);
 
         Assert.NotNull(completed);
         Assert.Equal(AssessmentSessionStatus.Completed, completed.Status);
@@ -77,7 +83,7 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
         await using var scope = provider.CreateAsyncScope();
         var storedAttempt = await scope.ServiceProvider.GetRequiredService<GradivoDbContext>()
             .QuestionAttempts
-            .SingleAsync(attempt => attempt.AssessmentSessionQuestionId == firstQuestion.Id);
+            .SingleAsync(attempt => attempt.AssessmentSessionQuestionId == firstQuestion.Id, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains("first answer", storedAttempt.Response, StringComparison.Ordinal);
     }
@@ -86,24 +92,21 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     public async Task Terminal_session_rejects_a_new_answer_but_returns_an_existing_attempt()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var provider = CreateServiceProvider(connectionString, learnerId);
         var service = provider.GetRequiredService<IPersistentAssessmentService>();
-        var session = await service.StartOrGetActiveAsync(await GetPublishedLanguageLevelIdAsync(provider));
+        var session = await service.StartOrGetActiveAsync(
+            await GetPublishedLanguageLevelIdAsync(provider, TestContext.Current.CancellationToken),
+            TestContext.Current.CancellationToken);
         var answeredQuestion = session.Questions[0];
         var unansweredQuestion = session.Questions[1];
 
-        await service.SubmitAnswerAsync(session.Id, answeredQuestion.Id, new FillBlankResponse("answer"));
-
-        await using (var scope = provider.CreateAsyncScope())
-        {
-            var context = scope.ServiceProvider.GetRequiredService<GradivoDbContext>();
-            var storedSession = await context.AssessmentSessions.SingleAsync(item => item.Id == session.Id);
-            storedSession.Status = AssessmentSessionStatus.Abandoned;
-            storedSession.AbandonedAtUtc = DateTimeOffset.UtcNow;
-            storedSession.UpdatedAtUtc = DateTimeOffset.UtcNow;
-            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
+        await service.SubmitAnswerAsync(
+            session.Id,
+            answeredQuestion.Id,
+            new FillBlankResponse("answer"),
+            TestContext.Current.CancellationToken);
+        await service.AbandonAsync(session.Id, TestContext.Current.CancellationToken);
 
         await using var terminalProvider = CreateServiceProvider(connectionString, learnerId);
         var terminalService = terminalProvider.GetRequiredService<IPersistentAssessmentService>();
@@ -124,30 +127,54 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     }
 
     [Fact]
+    public async Task AbandonAsync_ends_the_active_session_and_allows_a_new_start()
+    {
+        var connectionString = await databaseFixture.CreateDatabaseAsync();
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
+        await using var provider = CreateServiceProvider(connectionString, learnerId);
+        var service = provider.GetRequiredService<IPersistentAssessmentService>();
+        var languageLevelId = await GetPublishedLanguageLevelIdAsync(provider, TestContext.Current.CancellationToken);
+        var active = await service.StartOrGetActiveAsync(languageLevelId, TestContext.Current.CancellationToken);
+
+        var abandoned = await service.AbandonAsync(active.Id, TestContext.Current.CancellationToken);
+        var replacement = await service.StartOrGetActiveAsync(languageLevelId, TestContext.Current.CancellationToken);
+
+        Assert.Equal(AssessmentSessionStatus.Abandoned, abandoned.Status);
+        Assert.NotEqual(active.Id, replacement.Id);
+        Assert.Equal(AssessmentSessionStatus.InProgress, replacement.Status);
+    }
+
+    [Fact]
     public async Task Sessions_and_submissions_are_scoped_to_the_authenticated_learner()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var ownerId = await CreateLearnerAsync(connectionString);
-        var otherLearnerId = await CreateLearnerAsync(connectionString);
+        var ownerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
+        var otherLearnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var ownerProvider = CreateServiceProvider(connectionString, ownerId);
         await using var otherProvider = CreateServiceProvider(connectionString, otherLearnerId);
         var ownerService = ownerProvider.GetRequiredService<IPersistentAssessmentService>();
         var otherService = otherProvider.GetRequiredService<IPersistentAssessmentService>();
-        var session = await ownerService.StartOrGetActiveAsync(await GetPublishedLanguageLevelIdAsync(ownerProvider));
+        var session = await ownerService.StartOrGetActiveAsync(
+            await GetPublishedLanguageLevelIdAsync(ownerProvider, TestContext.Current.CancellationToken),
+            TestContext.Current.CancellationToken);
 
-        Assert.Null(await otherService.GetSessionAsync(session.Id));
+        Assert.Null(await otherService.GetSessionAsync(session.Id, TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<PersistentAssessmentNotFoundException>(() =>
-            otherService.SubmitAnswerAsync(session.Id, session.Questions[0].Id, new FillBlankResponse("answer")));
+            otherService.SubmitAnswerAsync(
+                session.Id,
+                session.Questions[0].Id,
+                new FillBlankResponse("answer"),
+                TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Concurrent_starts_return_the_same_single_active_session()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var firstProvider = CreateServiceProvider(connectionString, learnerId);
         await using var secondProvider = CreateServiceProvider(connectionString, learnerId);
-        var languageLevelId = await GetPublishedLanguageLevelIdAsync(firstProvider);
+        var languageLevelId = await GetPublishedLanguageLevelIdAsync(firstProvider, TestContext.Current.CancellationToken);
         var firstService = firstProvider.GetRequiredService<IPersistentAssessmentService>();
         var secondService = secondProvider.GetRequiredService<IPersistentAssessmentService>();
 
@@ -173,11 +200,11 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     public async Task Concurrent_submissions_for_the_same_question_persist_one_immutable_attempt()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var setupProvider = CreateServiceProvider(connectionString, learnerId);
         var setupService = setupProvider.GetRequiredService<IPersistentAssessmentService>();
         var session = await setupService.StartOrGetActiveAsync(
-            await GetPublishedLanguageLevelIdAsync(setupProvider),
+            await GetPublishedLanguageLevelIdAsync(setupProvider, TestContext.Current.CancellationToken),
             TestContext.Current.CancellationToken);
         var question = session.Questions[0];
         await using var firstProvider = CreateServiceProvider(connectionString, learnerId);
@@ -215,11 +242,11 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
     public async Task Concurrent_submissions_for_the_final_questions_complete_the_session()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
-        var learnerId = await CreateLearnerAsync(connectionString);
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
         await using var setupProvider = CreateServiceProvider(connectionString, learnerId);
         var setupService = setupProvider.GetRequiredService<IPersistentAssessmentService>();
         var session = await setupService.StartOrGetActiveAsync(
-            await GetPublishedLanguageLevelIdAsync(setupProvider),
+            await GetPublishedLanguageLevelIdAsync(setupProvider, TestContext.Current.CancellationToken),
             TestContext.Current.CancellationToken);
         var finalQuestions = session.Questions.Take(2).ToList();
 
@@ -274,7 +301,9 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
         return services.BuildServiceProvider();
     }
 
-    private static async Task<Guid> CreateLearnerAsync(string connectionString)
+    private static async Task<Guid> CreateLearnerAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
     {
         var options = new DbContextOptionsBuilder<GradivoDbContext>()
             .UseNpgsql(connectionString)
@@ -288,12 +317,14 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
         };
 
         context.Learners.Add(learner);
-        await context.SaveChangesAsync();
+        await context.SaveChangesAsync(cancellationToken);
 
         return learner.Id;
     }
 
-    private static async Task<Guid> GetPublishedLanguageLevelIdAsync(ServiceProvider provider)
+    private static async Task<Guid> GetPublishedLanguageLevelIdAsync(
+        ServiceProvider provider,
+        CancellationToken cancellationToken)
     {
         await using var scope = provider.CreateAsyncScope();
 
@@ -302,7 +333,7 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
             .Where(level => level.IsPublished && level.ArchivedAtUtc == null)
             .OrderBy(level => level.Id)
             .Select(level => level.Id)
-            .FirstAsync();
+            .FirstAsync(cancellationToken);
     }
 
     private sealed class TestAuthenticatedLearnerService(Guid learnerId) : IAuthenticatedLearnerService
