@@ -1,10 +1,9 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **10B.1 — Transactional Correctness and Concurrency Hardening**  
-**Status:** **IN PROGRESS — NOT ACCEPTED**  
-**Next planned work:** 10B.2 coding standards/readability and final verification;
-then 10C authenticated Blazor assessment integration.
+**Active milestone:** Iteration **10B.2 — Coding Standards, Readability and Final Verification**  
+**Status:** **IN PROGRESS**  
+**Next planned work:** 10C authenticated Blazor assessment integration.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -19,12 +18,20 @@ The project owner reported:
 - PostgreSQL contains **17 public** and **7 identity** tables.
 - Initial German A1.1 content contains **6 MultipleChoice** and
   **6 FillBlank** questions.
-- Existing automated tests were run by the owner and passed after recent
-  10B.1 changes.
+- The owner ran the full test suite after the 10B.1 work: **40 tests passed**,
+  including 7 PostgreSQL-backed persistent-assessment scenarios.
 
-**Interpretation:** Existing tests pass, but the known missing PostgreSQL-backed
-concurrency tests have not been implemented/executed. Do not equate the passing
-suite with full 10B.1 acceptance or claim production-level concurrency proof.
+**Interpretation:** The isolated PostgreSQL fixture and the requested concurrent
+start, same-question retry, final-answer completion, ownership and terminal-state
+scenarios have been exercised by the owner.
+
+## 10B.1 acceptance decision
+
+The owner accepted Iteration 10B.1 on 2026-11-15 after the passing test run.
+The following extra hardening coverage was explicitly deferred rather than
+blocking the milestone: forced transaction failures, unrelated unique-constraint
+failures, independent correct/incorrect and historical-snapshot evaluation, and
+an explicit zero-assignment assertion. These are not known defects.
 
 ## Completed implementation to preserve
 
@@ -63,7 +70,7 @@ suite with full 10B.1 acceptance or claim production-level concurrency proof.
 the latest uploaded service file is a review snapshot, not proof of the
 current local working tree.
 
-## Outstanding 10B.1 acceptance work
+## Historical 10B.1 acceptance audit
 
 ### A. Completion correctness — critical
 
@@ -159,7 +166,8 @@ Keep 10B.1 open until its full acceptance criteria are satisfied.
 
 ## Acceptance gate
 
-**10B.1 is not complete** until all these conditions are established:
+**10B.1 was accepted by the owner with the documented deferred coverage above.**
+The following is retained as the historical acceptance checklist:
 
 - [ ] Service logic is fully readable and follows repo formatting conventions.
 - [ ] Completion uses a robust persisted-state calculation.
