@@ -42,7 +42,14 @@ While holding the session lock, the service records the attempt and completes on
 positive and every assigned question has an accepted attempt. The attempt and completion timestamp/status are
 saved in the same transaction.
 
-PostgreSQL integration tests must use an explicitly configured disposable database. The current repository has
-model-metadata coverage but does not yet contain an isolated PostgreSQL fixture or Testcontainers setup; live
-concurrency, foreign-key, partial-index, rollback, and competing-request tests remain owner validation work.
-No schema migration, UI integration, resume flow, or history UI is implemented here.
+PostgreSQL integration tests use a disposable Testcontainers PostgreSQL database initialized from the
+authoritative schema and content scripts. Each test receives a database cloned from that initialized template,
+so the normal development database is never reset. Owner-run coverage verifies the authoritative schema,
+concurrent starts through the active-session partial unique index, same-question retries, competing final
+answers, learner ownership, terminal behaviour, and transactional completion.
+
+The current integration tests do not inject unrelated unique-constraint failures or forced transaction failures,
+and the test evaluator intentionally does not independently prove correct/incorrect scoring or historical
+snapshot evaluation. Zero-assignment sessions are prevented by the service's eligible-question guard rather
+than created as a test fixture state. No schema migration, UI integration, resume flow, or history UI is
+implemented here.

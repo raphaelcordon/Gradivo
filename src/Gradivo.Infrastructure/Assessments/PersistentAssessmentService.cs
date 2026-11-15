@@ -288,13 +288,7 @@ internal sealed class PersistentAssessmentService(
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    private void DetachPendingChanges()
-    {
-        foreach (var entry in dbContext.ChangeTracker.Entries().Where(entry => entry.State != EntityState.Unchanged))
-        {
-            entry.State = EntityState.Detached;
-        }
-    }
+    private void DetachPendingChanges() => dbContext.ChangeTracker.Clear();
 
     private async Task<bool> LockOwnedSessionAsync(
         Guid sessionId,
