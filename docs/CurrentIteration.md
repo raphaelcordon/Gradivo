@@ -1,0 +1,206 @@
+# Gradivo — Current Iteration
+
+**Updated:** 2026-11-15  
+**Active milestone:** Iteration **10B.1 — Transactional Correctness and Concurrency Hardening**  
+**Status:** **IN PROGRESS — NOT ACCEPTED**  
+**Next planned work:** 10B.2 coding standards/readability and final verification;
+then 10C authenticated Blazor assessment integration.
+
+> This is an implementation handoff, **not a command to execute work**.
+> A coding agent must follow `AGENTS.md` and receive a specific assignment from
+> the project owner. No commands, builds, tests, database operations or Git
+> operations are authorized for Codex.
+
+## Verified baseline
+
+The project owner reported:
+
+- Local database installation completed with `database/apply.sh`.
+- PostgreSQL contains **17 public** and **7 identity** tables.
+- Initial German A1.1 content contains **6 MultipleChoice** and
+  **6 FillBlank** questions.
+- Existing automated tests were run by the owner and passed after recent
+  10B.1 changes.
+
+**Interpretation:** Existing tests pass, but the known missing PostgreSQL-backed
+concurrency tests have not been implemented/executed. Do not equate the passing
+suite with full 10B.1 acceptance or claim production-level concurrency proof.
+
+## Completed implementation to preserve
+
+### Before 10B.1
+
+- `IPersistentAssessmentService`, learner-safe session/question/submission DTOs.
+- Versioned `AssessmentQuestionSnapshot` contract and serializer.
+- `PersistentAssessmentService` registered as scoped in Infrastructure.
+- Authenticated learner resolution; existing active-session lookup.
+- Deterministic eligible question selection, assignment and snapshot persistence.
+- Answer evaluation against immutable snapshots, not mutable question templates.
+- Response JSONB persistence, duplicate-attempt response and automatic completion.
+- Separate existing guest `IAssessmentQuestionService`, unchanged.
+- Obsolete `Gradivo.Data/Configuration/README.md` scaffolding instructions corrected.
+
+### 10B.1 concurrency changes already introduced
+
+- Concurrent starts narrowly recognize PostgreSQL SQLSTATE `23505` on
+  `uq_assessment_session_active_learner_level`; roll back, detach pending
+  tracked entities, and requery the winning session.
+- Submissions begin a transaction and use a parameterized Npgsql
+  `SELECT id FROM assessment_session WHERE id = @sessionId
+  AND learner_id = @learnerId FOR UPDATE`.
+- The lock result is checked before loading mutable session/attempt state.
+  Missing or inaccessible sessions return the learner-safe unavailable outcome.
+- Duplicate attempts narrowly recognize SQLSTATE `23505` on
+  `uq_question_attempt_assessment_session_question`; rollback and reload
+  the persisted original attempt with `AcceptedNow = false`.
+- An existing-attempt retry is handled before terminal-state rejection.
+  Completed and Abandoned sessions cannot accept a new answer.
+- Snapshot serializer unit tests were added.
+- `docs/11_Iteration10B_PersistentAssessmentServices.md` was added, with a
+  documented limitation around isolated PostgreSQL testing.
+
+**Preserve these behaviours.** Inspect the actual repository before changes;
+the latest uploaded service file is a review snapshot, not proof of the
+current local working tree.
+
+## Outstanding 10B.1 acceptance work
+
+### A. Completion correctness — critical
+
+- Replace or substantiate the current in-memory calculation:
+  `AssessmentSessionQuestions.Count(q => q.QuestionAttempt is not null) + 1`.
+- After taking the owning session lock, determine completion using persisted
+  assignment/attempt state **including the current newly accepted attempt**.
+- Ensure the assigned-question count is greater than zero.
+- Ensure transaction ordering, tracked entities and re-queries do not cause
+  premature completion or leave a fully answered session InProgress.
+- Verify final attempt and Completed status/timestamp are committed atomically.
+- Assess simultaneous answers to **different** assigned questions, including
+  final-answer races.
+
+### B. Service code readability — required
+
+The current `PersistentAssessmentService.cs` still contains compressed:
+- Published-question LINQ selection.
+- Object initializers and snapshot construction.
+- The existing-attempt early-return branch.
+- Attempt creation and completion state changes.
+- `LoadSessionAsync`, `SerializeResponse` and `ToDto`.
+
+Reformat the **whole service**, not only the recently touched locking method:
+four-space indentation, Allman braces, one statement per line, readable
+multiline signatures/LINQ/object initialization, approximately 120 characters
+per line. Keep behaviour unchanged **except** where correctness fixes are
+explicitly approved. Avoid unrelated abstraction or architecture changes.
+
+### C. Focused tests — required
+
+Add tests covering:
+
+- Concurrent starts return one active session, with complete assignments.
+- Narrow handling of known unique violations; unrelated failures propagate.
+- First submission, identical retry, different retry and immutable first answer.
+- Concurrent submissions to the same question (same/different responses).
+- Concurrent submissions to different questions, including completion.
+- Completed/Abandoned sessions reject new answers but return prior attempts.
+- Learner ownership for both session reads and answer submissions.
+- Correct and incorrect scores; snapshot-only historical evaluation.
+- Atomic failure/rollback and no partial assignment/attempt state.
+- Zero-assignment sessions are never marked Completed.
+
+### D. Isolated PostgreSQL integration testing — required
+
+- Provide a safe fixture (using existing patterns or Testcontainers if already
+  available) that **cannot reset the normal `gradivo` development database**.
+- Tests should cover actual partial unique indexes, attempt uniqueness,
+  row-level locking, transactional completion and concurrent requests.
+- Keep test infrastructure narrowly scoped; do not introduce a general
+  testing framework.
+- Do not execute or initialize the fixture during Codex editing.
+- If integration-test setup genuinely needs an owner decision or unavailable
+  dependency, document the exact blocker and leave the requirement open.
+
+### E. Reconcile service documentation — required
+
+- Review `docs/11_Iteration10B_PersistentAssessmentServices.md` against the
+  *actual* final implementation.
+- Correct its completion section if the code does not yet establish a
+  positive assignment count and persisted attempt-count check.
+- Record tested versus untested database guarantees accurately.
+- Complete a requirement-by-requirement review before handoff.
+
+## Recommended bounded assignments for a fresh Codex conversation
+
+Do not ask Codex to implement the entire roadmap in one prompt. Use a fresh
+coding task for one **complete** assignment at a time:
+
+1. **10B.1-A — Service correctness + readability:** finish the persisted
+   completion check and concurrency review; fully reformat the service.
+2. **10B.1-B — Behavioural tests:** add retry, terminal-state, ownership and
+   completion tests against the available test infrastructure.
+3. **10B.1-C — PostgreSQL fixture + live concurrency tests:** safely isolate
+   database-backed testing and cover SQL-level invariants.
+4. **10B.1-D — Documentation and acceptance audit:** reconcile claims with code
+   and report remaining limits.
+
+These are planning subdivisions, **not automatically accepted milestones**.
+Keep 10B.1 open until its full acceptance criteria are satisfied.
+
+## Deferred beyond 10B.1
+
+- **10B.2:** Repository-wide `.editorconfig` adoption, coding-standard
+  documentation and readability cleanup, including existing Fluent API
+  configurations. Root `.editorconfig` and `AGENTS.md` have been prepared for
+  adoption; do not assume every source file already conforms.
+- **10C:** Authenticated Blazor integration, retaining guest assessment.
+- **10D:** Learner-facing resume, history and historical summaries.
+- Not approved here: adaptive assessment, AI grading, new question types,
+  general mastery calculation, CEFR certification or dashboard expansion.
+
+## Acceptance gate
+
+**10B.1 is not complete** until all these conditions are established:
+
+- [ ] Service logic is fully readable and follows repo formatting conventions.
+- [ ] Completion uses a robust persisted-state calculation.
+- [ ] Concurrent starts and attempts are safe, with narrowly handled database conflicts.
+- [ ] Ownership and terminal-state behaviours are explicitly tested.
+- [ ] Concurrent final answers cannot create inconsistent session status.
+- [ ] Rollback and retry paths are covered.
+- [ ] Disposable PostgreSQL-backed integration coverage exists and is run by
+      the project owner.
+- [ ] Implementation documentation matches real behaviour.
+- [ ] The project owner has built and run the applicable tests and accepted
+      the milestone.
+
+**Owner-reported passing tests satisfy only the coverage that currently exists.**
+
+## Manual validation and reporting boundary
+
+The project owner handles all builds, tests, PostgreSQL connections, schema
+installation/reset, formatting commands and Git operations. Codex may create
+or edit tests and documentation but **must not execute anything**.
+
+For each bounded assignment, Codex's final report must identify:
+
+1. Exact files changed.
+2. Acceptance criteria addressed and deferred.
+3. Tests written (not executed).
+4. Any concrete unresolved blocker.
+5. Manual verification steps for the owner.
+6. Explicit confirmation that no commands or Git operations were executed.
+
+Do not describe a partial implementation report as iteration completion.
+
+## Reference files
+
+- Repository root: `AGENTS.md`, `.editorconfig`
+- `docs/ProjectContext.md`
+- `docs/11_Iteration10B_PersistentAssessmentServices.md`
+- `src/Gradivo.Infrastructure/Assessments/PersistentAssessmentService.cs`
+- `src/Gradivo.Application/Assessments/IPersistentAssessmentService.cs`
+- `src/Gradivo.Application/Assessments/AssessmentQuestionSnapshot.cs`
+- `database/schema/001_initial_schema.sql`
+- `database/README.md`
+
+Repository paths and file names should be verified in the actual working tree.
