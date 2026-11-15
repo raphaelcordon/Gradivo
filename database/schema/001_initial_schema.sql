@@ -232,10 +232,57 @@ CREATE TABLE question_vocabulary_item (
     CONSTRAINT chk_question_vocabulary_item_weight CHECK (weight > 0 AND weight <= 1)
 );
 
-CREATE TABLE question_attempt (
+CREATE TABLE assessment_session (
     id UUID NOT NULL,
     learner_id UUID NOT NULL,
-    question_id UUID NOT NULL,
+    language_level_id UUID NOT NULL,
+    status SMALLINT NOT NULL,
+    started_at_utc TIMESTAMPTZ NOT NULL,
+    completed_at_utc TIMESTAMPTZ NULL,
+    abandoned_at_utc TIMESTAMPTZ NULL,
+    created_at_utc TIMESTAMPTZ NOT NULL,
+    updated_at_utc TIMESTAMPTZ NULL,
+    CONSTRAINT pk_assessment_session PRIMARY KEY (id),
+    CONSTRAINT fk_assessment_session_learner FOREIGN KEY (learner_id) REFERENCES learner(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_assessment_session_language_level FOREIGN KEY (language_level_id) REFERENCES language_level(id) ON DELETE RESTRICT,
+    CONSTRAINT chk_assessment_session_status CHECK (status IN (1, 2, 3)),
+    CONSTRAINT chk_assessment_session_terminal_timestamps CHECK (
+        (status = 1 AND completed_at_utc IS NULL AND abandoned_at_utc IS NULL)
+        OR (status = 2 AND completed_at_utc IS NOT NULL AND abandoned_at_utc IS NULL AND completed_at_utc >= started_at_utc)
+        OR (status = 3 AND abandoned_at_utc IS NOT NULL AND completed_at_utc IS NULL AND abandoned_at_utc >= started_at_utc)
+    )
+);
+
+CREATE TABLE assessment_session_question (
+    id UUID NOT NULL,
+    assessment_session_id UUID NOT NULL,
+    source_question_id UUID NULL,
+    sequence INTEGER NOT NULL,
+    snapshot JSONB NOT NULL,
+    created_at_utc TIMESTAMPTZ NOT NULL,
+    CONSTRAINT pk_assessment_session_question PRIMARY KEY (id),
+    CONSTRAINT fk_assessment_session_question_session FOREIGN KEY (assessment_session_id) REFERENCES assessment_session(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_assessment_session_question_source_question FOREIGN KEY (source_question_id) REFERENCES question(id) ON DELETE SET NULL,
+    CONSTRAINT uq_assessment_session_question_sequence UNIQUE (assessment_session_id, sequence),
+    CONSTRAINT chk_assessment_session_question_sequence CHECK (sequence > 0),
+    CONSTRAINT chk_assessment_session_question_snapshot CHECK (
+        jsonb_typeof(snapshot) = 'object'
+        AND snapshot ? 'schemaVersion'
+        AND jsonb_typeof(snapshot -> 'schemaVersion') = 'number'
+        AND (snapshot ->> 'schemaVersion') ~ '^[1-9][0-9]*$'
+        AND snapshot ? 'questionType'
+        AND jsonb_typeof(snapshot -> 'questionType') = 'number'
+        AND (snapshot ->> 'questionType') ~ '^[1-4]$'
+        AND snapshot ? 'prompt'
+        AND jsonb_typeof(snapshot -> 'prompt') = 'string'
+        AND snapshot ? 'configuration'
+        AND jsonb_typeof(snapshot -> 'configuration') = 'object'
+    )
+);
+
+CREATE TABLE question_attempt (
+    id UUID NOT NULL,
+    assessment_session_question_id UUID NOT NULL,
     response JSONB NOT NULL,
     is_correct BOOLEAN NOT NULL,
     score NUMERIC(5,4) NOT NULL,
@@ -243,8 +290,8 @@ CREATE TABLE question_attempt (
     created_at_utc TIMESTAMPTZ NOT NULL,
     updated_at_utc TIMESTAMPTZ NULL,
     CONSTRAINT pk_question_attempt PRIMARY KEY (id),
-    CONSTRAINT fk_question_attempt_learner FOREIGN KEY (learner_id) REFERENCES learner(id),
-    CONSTRAINT fk_question_attempt_question FOREIGN KEY (question_id) REFERENCES question(id),
+    CONSTRAINT fk_question_attempt_assessment_session_question FOREIGN KEY (assessment_session_question_id) REFERENCES assessment_session_question(id) ON DELETE RESTRICT,
+    CONSTRAINT uq_question_attempt_assessment_session_question UNIQUE (assessment_session_question_id),
     CONSTRAINT chk_question_attempt_score CHECK (score BETWEEN 0 AND 1)
 );
 
@@ -257,8 +304,13 @@ CREATE INDEX idx_vocabulary_topic_language ON vocabulary_topic(language_id);
 CREATE INDEX idx_vocabulary_item_level_level ON vocabulary_item_level(language_level_id);
 CREATE INDEX idx_question_language ON question(language_id);
 CREATE INDEX idx_question_level_level ON question_level(language_level_id);
-CREATE INDEX idx_question_attempt_learner ON question_attempt(learner_id);
-CREATE INDEX idx_question_attempt_question ON question_attempt(question_id);
-CREATE INDEX idx_question_attempt_learner_answered ON question_attempt(learner_id, answered_at_utc DESC);
+CREATE UNIQUE INDEX uq_assessment_session_active_learner_level
+    ON assessment_session(learner_id, language_level_id)
+    WHERE status = 1;
+CREATE INDEX idx_assessment_session_learner_started
+    ON assessment_session(learner_id, started_at_utc DESC);
+CREATE INDEX idx_assessment_session_completed_learner_level
+    ON assessment_session(learner_id, language_level_id, completed_at_utc DESC)
+    WHERE status = 2;
 
 COMMIT;

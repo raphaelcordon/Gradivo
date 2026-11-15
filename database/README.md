@@ -1,10 +1,10 @@
 # Database-first workflow
 
-PostgreSQL SQL scripts are the Gradivo schema source of truth. Add schema changes as ordered files under `database/schema`; apply them to a local PostgreSQL database before reverse engineering. EF Core migrations are not used.
+PostgreSQL SQL scripts are the Gradivo schema source of truth. EF Core migrations and reverse engineering are not used. Gradivo is not deployed, so `001_initial_schema.sql` is the authoritative clean-install baseline and may be revised when a reviewed contract changes; apply the complete ordered script set to a rebuilt local database before validating the hand-maintained EF Core model.
 
 ## Initial schema
 
-Apply `database/schema/001_initial_schema.sql` to an empty PostgreSQL database. The script is transactional and intentionally not idempotent: each numbered script represents one recorded schema change and must be applied once.
+Apply `database/schema/001_initial_schema.sql` to an empty PostgreSQL database. The script is transactional and intentionally not idempotent. Apply it first, followed by `002_identity_schema.sql` and `003_learner_identity_fk.sql`, exactly once per clean database.
 
 Set `GRADIVO_DATABASE_URL` to an untracked local PostgreSQL connection URL, then apply the schema with fail-fast error handling:
 
@@ -22,7 +22,7 @@ psql "$GRADIVO_DATABASE_URL" -Atc "SELECT count(*) FROM information_schema.table
 dropdb gradivo_schema_validation
 ```
 
-The count is `15`. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
+The public-table count is `17`. Apply the two Identity scripts afterward; they add seven tables in the separate `identity` schema. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
 
 `GRADIVO_DATABASE_URL` uses PostgreSQL URI syntax for `psql`; it is not valid input for Npgsql or EF Core tooling.
 
@@ -38,47 +38,13 @@ The count is `15`. Adjust the connection URL or use PostgreSQL environment varia
 }
 ```
 
-## Reverse engineering
+## Hand-maintained EF Core model
 
-`src/Gradivo.Data/CodeTemplates/EFCore/EntityType.t4` is based on the EF Core 10.0.2 entity template. It maps every current Gradivo table to its approved base class, omits inherited properties from generated declarations, and emits the agreed short-backed domain enums. Do not edit generated files to change those conventions.
+`src/Gradivo.Data` contains the manually maintained public-schema `GradivoDbContext`, 17 entity classes, and one Fluent API configuration per table. SQL remains authoritative: after an approved SQL change, update the matching entity and configuration by hand, then validate against a disposable database created from the scripts. No generated entities, T4 templates, or scaffold connection setting remain in the repository.
 
-The standard DbContext template remains in use because no DbContext-generation change is needed. The checked-in entity template is automatically discovered by EF Core from `CodeTemplates/EFCore`.
+The maintained model preserves the established base hierarchy: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; all remaining public entities use `Base`. The short-backed domain enums map explicitly to PostgreSQL `SMALLINT`, and JSON payloads remain string-backed `jsonb` columns.
 
-After applying every public Gradivo schema change, update `EntityType.t4` for new or renamed tables before scaffolding. The template intentionally fails for an unmapped table so an incomplete inheritance decision cannot silently enter generated code. Tables in the separate `identity` schema are not scaffolded and do not require template entries.
-
-Run the following commands manually from the repository root after `001_initial_schema.sql` has been applied to the target local database:
-
-```bash
-dotnet tool restore
-dotnet build
-export GRADIVO_SCAFFOLD_CONNECTION='Host=localhost;Port=5432;Database=gradivo;Username=...;Password=...'
-./database/scaffold.sh
-dotnet build
-```
-
-`GRADIVO_SCAFFOLD_CONNECTION` must use Npgsql/ADO.NET key/value syntax. Do not assign `GRADIVO_DATABASE_URL` to it: `postgresql://...` URIs work with `psql`, but Npgsql rejects them before scaffolding begins. Shell quotes delimit the value and must not become part of it.
-
-The first build is required because `database/scaffold.sh` invokes `dotnet ef` with `--no-build`; the second verifies the generated source. The expected generated entity classes inherit as follows:
-
-| Base type | Entities |
-| --- | --- |
-| `PublishableBase` | `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, `Question` |
-| `AuditableBase` | `GrammarTopicLevel`, `VocabularyItemLevel` |
-| `ArchivableBase` | `Learner` |
-| `Base` | `LearnerLanguage`, `VocabularyItemTopic`, `QuestionLevel`, `QuestionGrammarTopic`, `QuestionVocabularyItem`, `QuestionAttempt` |
-
-The generated declarations must not repeat the properties supplied by their base class. `LanguageLevel.CefrLevel`, `GrammarTopicLevel.LearningStatus`, `VocabularyItem.PartOfSpeech`, `VocabularyItemLevel.LearningStatus`, and `Question.QuestionType` are generated as the corresponding enums in `Gradivo.Domain.Enums` and continue to map to PostgreSQL `SMALLINT` columns.
-
-`QuestionAttempt.AnsweredAtUtc` is generated as `DateTimeOffset`, matching the PostgreSQL `TIMESTAMPTZ` column and the UTC convention used by the base hierarchy. Re-scaffold after pulling this template update so the disposable generated entity adopts that type.
-
-The script restores the repository-pinned `dotnet-ef` tool and generates only these disposable files:
-
-| Generated output | Namespace |
-| --- | --- |
-| `src/Gradivo.Data/Generated/GradivoDbContext.cs` | `Gradivo.Data.Generated` |
-| `src/Gradivo.Data/Generated/Entities/*.cs` | `Gradivo.Data.Generated.Entities` |
-
-Keep manually maintained EF Core code under `src/Gradivo.Data/Configuration` and entity partial extensions under `src/Gradivo.Data/Extensions`. The scaffold command must never receive a real connection string from a tracked file.
+See [`docs/10_ExplicitEfCorePersistenceModel.md`](../docs/10_ExplicitEfCorePersistenceModel.md) for the model-maintenance and integration-test workflow.
 
 ## Runtime configuration and DI
 
@@ -109,7 +75,7 @@ psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/002_identity_
 psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/003_learner_identity_fk.sql
 ```
 
-Identity is deliberately excluded from Gradivo database reverse engineering. `database/scaffold.sh` explicitly passes `--schema public`, so the disposable `GradivoDbContext` and generated entities continue to contain only the public Gradivo schema. `GradivoIdentityDbContext` is manually maintained in `src/Gradivo.Infrastructure/Identity` and must not be generated or replaced by scaffolding. EF Core migrations are not used; the ordered SQL scripts remain the schema authority.
+Identity is deliberately excluded from `GradivoDbContext`. `GradivoIdentityDbContext` is manually maintained in `src/Gradivo.Infrastructure/Identity`; it maps only the separate `identity` schema and must not be merged with the public-schema context. EF Core migrations are not used; the ordered SQL scripts remain the schema authority.
 
 After the owner applies the scripts, use read-only verification queries:
 
@@ -140,17 +106,62 @@ WHERE table_schema = 'public'
   AND table_type = 'BASE TABLE';
 ```
 
-The expected identity-table list has seven rows; the public table count remains 15. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
+The expected identity-table list has seven rows; the public table count is 17. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
 
 ## JSONB strategy
 
-The generated `Question.Configuration`, `QuestionAttempt.Response`, and `VocabularyItem.LexicalData` properties remain `string` values mapped to PostgreSQL `jsonb`. This preserves scaffold compatibility and avoids incompatible partial-property declarations.
+`Question.Configuration`, `AssessmentSessionQuestion.Snapshot`, `QuestionAttempt.Response`, and `VocabularyItem.LexicalData` are hand-maintained `string` properties mapped to PostgreSQL `jsonb`.
 
 `QuestionConfiguration` and `QuestionOption` provide the approved strongly typed representation for the stable question configuration envelope. Partial entity helpers serialize and deserialize that type. Question attempts and vocabulary lexical attributes intentionally use `JsonElement` helpers: both payloads remain extensible until question-processing and language-specific vocabulary requirements are implemented. No polymorphic persistence framework or custom JSONB converter is introduced.
 
+## Assessment persistence baseline
+
+Iteration 10A adds the schema-only contract for authenticated assessment evidence. `assessment_session` is owned by one learner and one language level; `assessment_session_question` stores the immutable server-side snapshot delivered to that session; and `question_attempt` references the assigned question rather than a mutable `question` template. The public baseline consequently contains 17 tables.
+
+The complete snapshot and lifecycle contract is documented in [`docs/09_Iteration10A_AssessmentDatabaseContract.md`](../docs/09_Iteration10A_AssessmentDatabaseContract.md). In particular, snapshots may contain correctness metadata and must never be sent intact to learners. The hand-maintained Data model must be reviewed alongside every approved schema change.
+
+For a clean local rebuild, the owner should recreate the disposable database and apply the scripts in this order:
+
+```bash
+dropdb gradivo
+createdb gradivo
+export GRADIVO_DATABASE_URL="postgresql://localhost/gradivo"
+psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/001_initial_schema.sql
+psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/002_identity_schema.sql
+psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/003_learner_identity_fk.sql
+```
+
+Only run those commands against an explicitly disposable local database. Apply reviewed curriculum content after the schema scripts, then run the documented build and integration tests. No Identity-schema scaffolding exists or is permitted.
+
+After application, the owner can inspect the contract without changing data:
+
+```sql
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'public'
+ORDER BY table_name;
+
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conname IN (
+    'chk_assessment_session_status',
+    'chk_assessment_session_terminal_timestamps',
+    'chk_assessment_session_question_snapshot',
+    'uq_assessment_session_question_sequence',
+    'uq_question_attempt_assessment_session_question'
+)
+ORDER BY conname;
+
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('assessment_session', 'assessment_session_question', 'question_attempt')
+ORDER BY tablename, indexname;
+```
+
 ## Manual runtime verification
 
-After applying the schema, configuring the ignored development connection string, and re-scaffolding, run:
+After applying the schema and configuring the ignored development connection string, run:
 
 ```bash
 dotnet build
@@ -171,8 +182,4 @@ Likely failures are deliberate: an absent `ConnectionStrings:GradivoDatabase` va
 
 ## Base hierarchy
 
-EF Core reverse engineering cannot infer the `Base`, `ArchivableBase`, `AuditableBase`, and `PublishableBase` hierarchy from the relational schema. C# partial declarations also cannot add a base type to a generated class.
-
-The checked-in `src/Gradivo.Data/CodeTemplates/EFCore/EntityType.t4` assigns the base type from the schema dependency graph: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; the remaining entities use `Base`.
-
-The base classes are abstract and are neither `DbSet` properties nor explicitly configured entity types. EF Core therefore maps their inherited properties on each explicitly scaffolded concrete entity; it does not create a shared inheritance hierarchy, discriminator, or additional table. The generated mappings retain `ValueGeneratedNever()` for UUID keys, so `Base.Id = Guid.CreateVersion7()` remains application-owned. The template is a required prerequisite for generated entities. It avoids editing disposable scaffolded classes and keeps subsequent `./database/scaffold.sh` runs repeatable.
+The maintained entity classes directly inherit `Base`, `ArchivableBase`, `AuditableBase`, or `PublishableBase`. The abstract base classes are not separate entity types or tables. Every UUID key is explicitly configured with `ValueGeneratedNever()`, preserving application-generated UUID v7 identifiers.

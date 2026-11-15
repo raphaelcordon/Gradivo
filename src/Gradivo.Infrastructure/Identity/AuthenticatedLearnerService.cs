@@ -1,6 +1,6 @@
 using Gradivo.Application.Identity;
-using Gradivo.Data.Generated;
-using Gradivo.Data.Generated.Entities;
+using Gradivo.Data;
+using Gradivo.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

@@ -1,5 +1,4 @@
-using Gradivo.Data.Generated;
-using Microsoft.EntityFrameworkCore;
+using Gradivo.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gradivo.Infrastructure;

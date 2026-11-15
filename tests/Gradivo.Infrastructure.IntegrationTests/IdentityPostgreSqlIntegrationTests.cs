@@ -1,13 +1,13 @@
 using Gradivo.Application.Identity;
-using Gradivo.Infrastructure;
 using Gradivo.Infrastructure.Identity;
 using Gradivo.Web.Authentication;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Claims;
+using Gradivo.Data;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Gradivo.Infrastructure.IntegrationTests;
@@ -130,7 +130,7 @@ public sealed class IdentityPostgreSqlIntegrationTests
     {
         public Guid? UserId { get; set; }
 
-        public ValueTask<Guid> GetRequiredUserIdAsync() => UserId is Guid userId
+        public ValueTask<Guid> GetRequiredUserIdAsync() => UserId is { } userId
             ? ValueTask.FromResult(userId)
             : ValueTask.FromException<Guid>(new UnauthenticatedUserException());
     }
@@ -145,12 +145,12 @@ public sealed class IdentityPostgreSqlIntegrationTests
     private sealed class IdentityIntegrationFixture : IAsyncDisposable
     {
         private const string ConnectionEnvironmentVariable = "GRADIVO_IDENTITY_INTEGRATION_CONNECTION";
-        private readonly ServiceProvider provider;
-        private readonly List<Guid> createdUserIds = [];
+        private readonly ServiceProvider _provider;
+        private readonly List<Guid> _createdUserIds = [];
 
         private IdentityIntegrationFixture(ServiceProvider provider)
         {
-            this.provider = provider;
+            this._provider = provider;
         }
 
         public static Task<IdentityIntegrationFixture?> CreateAsync()
@@ -175,7 +175,7 @@ public sealed class IdentityPostgreSqlIntegrationTests
 
         public async Task<ApplicationUser> CreateUserAsync(bool emailConfirmed)
         {
-            using var scope = provider.CreateScope();
+            using var scope = _provider.CreateScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             var suffix = Guid.CreateVersion7().ToString("N");
             var user = new ApplicationUser
@@ -187,13 +187,13 @@ public sealed class IdentityPostgreSqlIntegrationTests
 
             var result = await userManager.CreateAsync(user, "Gradivo!Integration2026");
             Assert.True(result.Succeeded, string.Join("; ", result.Errors.Select(error => error.Description)));
-            createdUserIds.Add(user.Id);
+            _createdUserIds.Add(user.Id);
             return user;
         }
 
         public async Task<ApplicationUser> FindUserAsync(Guid userId)
         {
-            using var scope = provider.CreateScope();
+            using var scope = _provider.CreateScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             return await userManager.FindByIdAsync(userId.ToString())
                 ?? throw new InvalidOperationException("The created Identity user was not found.");
@@ -201,7 +201,7 @@ public sealed class IdentityPostgreSqlIntegrationTests
 
         public async Task<bool> CheckPasswordAsync(ApplicationUser user, string password)
         {
-            using var scope = provider.CreateScope();
+            using var scope = _provider.CreateScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             return await userManager.CheckPasswordAsync(user, password);
         }
@@ -214,17 +214,17 @@ public sealed class IdentityPostgreSqlIntegrationTests
 
         public async Task EnsureLearnerWithoutUserAsync()
         {
-            using var scope = provider.CreateScope();
+            using var scope = _provider.CreateScope();
             await scope.ServiceProvider.GetRequiredService<IAuthenticatedLearnerService>()
                 .EnsureLearnerAsync();
         }
 
         public async ValueTask DisposeAsync()
         {
-            foreach (var userId in createdUserIds)
+            foreach (var userId in _createdUserIds)
             {
-                using var scope = provider.CreateScope();
-                var gradivoDbContext = scope.ServiceProvider.GetRequiredService<Gradivo.Data.Generated.GradivoDbContext>();
+                using var scope = _provider.CreateScope();
+                var gradivoDbContext = scope.ServiceProvider.GetRequiredService<GradivoDbContext>();
                 var learner = await gradivoDbContext.Learners.SingleOrDefaultAsync(item => item.IdentityUserId == userId);
                 if (learner is not null)
                 {
@@ -240,14 +240,14 @@ public sealed class IdentityPostgreSqlIntegrationTests
                 }
             }
 
-            await provider.DisposeAsync();
+            await _provider.DisposeAsync();
         }
 
         private async Task<T> WithLearnerServiceAsync<T>(
             Guid userId,
             Func<IAuthenticatedLearnerService, Task<T>> action)
         {
-            using var scope = provider.CreateScope();
+            using var scope = _provider.CreateScope();
             scope.ServiceProvider.GetRequiredService<TestAuthenticatedUserAccessor>().UserId = userId;
             return await action(scope.ServiceProvider.GetRequiredService<IAuthenticatedLearnerService>());
         }

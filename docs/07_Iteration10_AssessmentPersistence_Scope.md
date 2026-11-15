@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This is an approved design and implementation-scope record for Iteration 10. It does **not** implement assessment persistence, generate a SQL schema, or change the current anonymous assessment workflow.
+This is the approved design and implementation-scope record for Iteration 10. Iteration 10A now defines the clean-install SQL database contract; it does **not** implement assessment persistence services or change the current anonymous assessment workflow.
 
 Gradivo is a language competency assessment and diagnostic application. It evaluates existing knowledge and accumulates assessment evidence; it is not principally a language-teaching or gamified learning platform. The existing German A1.1 questions remain a technical and educational prototype, not a validated CEFR proficiency assessment.
 
@@ -21,7 +21,7 @@ Design the database contract for authenticated assessment evidence, including:
 - completion, abandonment, and interruption semantics;
 - referential integrity, concurrency control, and duplicate-submission prevention.
 
-No final foreign-key deletion behaviour is selected until the current SQL schema and historical-evidence requirements are reviewed.
+The 10A contract selects restrictive evidence-bearing relationships and nullable `source_question_id` provenance with `ON DELETE SET NULL`. See [the 10A database contract](09_Iteration10A_AssessmentDatabaseContract.md) for the exact constraints and application-layer responsibilities.
 
 ### 10B — Application and infrastructure services
 
@@ -89,16 +89,9 @@ Iteration 10 must not introduce:
 - teacher or administrator dashboards;
 - production deployment infrastructure;
 - new curriculum content or question types; or
-- a generated Iteration 10 SQL schema before 10A review.
+- an Iteration 10 persistence service, UI, or history feature before its later stage.
 
-## Decisions to resolve before 10A
+## Decisions resolved by 10A and deferred implementation work
 
-1. Session state model, including expiry, abandonment, completion, and whether interrupted sessions may be resumed indefinitely.
-2. The authoritative duplicate-submission boundary and idempotency strategy for answer submission.
-3. Final foreign-key deletion behaviours for source templates, assigned snapshots, and attempts.
-4. Snapshot versioning, validation, and how future question types evolve without exposing correctness data.
-5. Published-question eligibility, ordering, and deterministic re-assignment rules.
-6. Concurrency rules for multiple browser tabs and ownership checks.
-7. Retention, archival, and deletion requirements for historical assessment evidence.
-8. The exact boundary between assessment-level results, diagnostic summaries, and later analytics.
+The database resolves the session-state values, active-session uniqueness, one-attempt boundary, provenance deletion action, snapshot structural validation, and evidence-retention foreign keys. Iteration 10B must still implement transactional state transitions, ownership authorization, published-question eligibility, snapshot construction, race-safe submission/completion handling, and an idempotent retry policy. Retention, privacy/erasure, archival scheduling, and assessment-summary/analytics boundaries remain future product decisions.
 

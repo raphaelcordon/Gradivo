@@ -1,7 +1,7 @@
 using Gradivo.Application.Curriculum;
 using Gradivo.Application.Assessments;
 using Gradivo.Application.Identity;
-using Gradivo.Data.Generated;
+using Gradivo.Data;
 using Gradivo.Infrastructure.Assessments;
 using Gradivo.Infrastructure.Identity;
 using Gradivo.Infrastructure.Curriculum;

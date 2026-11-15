@@ -1,5 +1,5 @@
 using Gradivo.Application.Curriculum;
-using Gradivo.Data.Generated;
+using Gradivo.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gradivo.Infrastructure.Curriculum;

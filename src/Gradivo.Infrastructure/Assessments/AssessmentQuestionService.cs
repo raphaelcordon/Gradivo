@@ -1,7 +1,8 @@
 using Gradivo.Application.Assessments;
 using Gradivo.Application.Questions;
-using Gradivo.Data.Generated;
+using Gradivo.Data;
 using Gradivo.Domain.Enums;
+using Gradivo.Domain.Questions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Gradivo.Infrastructure.Assessments;
@@ -96,7 +97,7 @@ internal sealed class AssessmentQuestionService(
         string? grammarTopic,
         string configurationJson)
     {
-        var configuration = System.Text.Json.JsonSerializer.Deserialize<Gradivo.Domain.Questions.QuestionConfiguration>(
+        var configuration = System.Text.Json.JsonSerializer.Deserialize<QuestionConfiguration>(
             configurationJson,
             System.Text.Json.JsonSerializerOptions.Web)
             ?? throw new InvalidOperationException("Question configuration JSON cannot be null.");
