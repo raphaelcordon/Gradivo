@@ -1,12 +1,11 @@
 @page "/account/register"
 @using Gradivo.Web.Components.Account
-@using Microsoft.AspNetCore.Components.Web
 
 <PageTitle>Create account · Gradivo</PageTitle>
 
 <main class="mx-auto w-full max-w-md px-4 py-10 sm:px-6">
-    <h1 class="font-display text-3xl font-semibold tracking-tight text-[#1b1b1b]">Create your account</h1>
-    <p class="mt-3 text-[#5e5e5e]">Confirm your email address before signing in. Guest assessments remain available without an account.</p>
+    <h1 class="font-display text-3xl font-semibold tracking-tight text-primary">Create your account</h1>
+    <p class="mt-3 text-muted">Confirm your email address before signing in. Guest assessments remain available without an account.</p>
     <div class="mt-6"><AccountStatus Status="@Status" /></div>
     <form class="mt-6 space-y-5" method="post" action="/account/actions/register">
         <AntiforgeryToken />
@@ -17,16 +16,64 @@
         <div>
             <label class="mb-2 block text-sm font-semibold" for="register-password">Password</label>
             <input class="input-control text-base" id="register-password" name="password" type="password" autocomplete="new-password" required />
-            <p class="mt-2 text-sm text-[#5e5e5e]">Use at least 12 characters, including upper- and lower-case letters, a number and a symbol.</p>
         </div>
         <div>
             <label class="mb-2 block text-sm font-semibold" for="register-confirm-password">Confirm password</label>
             <input class="input-control text-base" id="register-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required />
         </div>
+        <section class="rounded-lg border border-[#ded8ce] bg-[#fbfaf7] p-4 text-sm" aria-labelledby="password-requirements-title">
+            <h2 id="password-requirements-title" class="font-semibold text-primary">Password requirements</h2>
+            <ul class="mt-2 space-y-1 text-muted" aria-live="polite">
+                <li data-password-rule="length"><span aria-hidden="true">[ ]</span> At least 8 characters</li>
+                <li data-password-rule="upper"><span aria-hidden="true">[ ]</span> One uppercase letter</li>
+                <li data-password-rule="lower"><span aria-hidden="true">[ ]</span> One lowercase letter</li>
+                <li data-password-rule="digit"><span aria-hidden="true">[ ]</span> One number</li>
+                <li data-password-rule="symbol"><span aria-hidden="true">[ ]</span> One symbol</li>
+                <li data-password-rule="match"><span aria-hidden="true">[ ]</span> Passwords match</li>
+            </ul>
+        </section>
         <button class="primary-action w-full" type="submit">Create account</button>
     </form>
-    <p class="mt-6 text-sm text-[#5e5e5e]">Already have an account? <a class="text-action" href="/account/sign-in">Sign in</a>.</p>
+    <p class="mt-6 text-sm text-muted">Already have an account? <a class="text-action" href="/account/sign-in">Sign in</a>.</p>
 </main>
+
+<script>
+    (() => {
+        const password = document.getElementById('register-password');
+        const confirmation = document.getElementById('register-confirm-password');
+        const submit = document.querySelector('button[type="submit"]');
+        if (!password || !confirmation || !submit) return;
+
+        const rules = {
+            length: value => value.length >= 8,
+            upper: value => /[A-Z]/.test(value),
+            lower: value => /[a-z]/.test(value),
+            digit: value => /[0-9]/.test(value),
+            symbol: value => /[^a-zA-Z0-9]/.test(value),
+            match: value => value.length > 0 && value === confirmation.value
+        };
+
+        function updateRequirements() {
+            let valid = true;
+            Object.entries(rules).forEach(([name, check]) => {
+                const satisfied = check(password.value);
+                const item = document.querySelector('[data-password-rule="' + name + '"]');
+                if (!item) return;
+                item.classList.toggle('text-green-700', satisfied);
+                item.classList.toggle('text-[#5e5e5e]', !satisfied);
+                item.querySelector('span').textContent = satisfied ? '[x]' : '[ ]';
+                valid = valid && satisfied;
+            });
+            submit.disabled = !valid;
+            submit.classList.toggle('opacity-50', !valid);
+            submit.classList.toggle('cursor-not-allowed', !valid);
+        }
+
+        password.addEventListener('input', updateRequirements);
+        confirmation.addEventListener('input', updateRequirements);
+        updateRequirements();
+    })();
+</script>
 
 @code {
     [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }

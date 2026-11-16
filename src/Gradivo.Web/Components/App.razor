@@ -1,6 +1,5 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,14 +13,37 @@
     <ImportMap />
     <link rel="icon" type="image/svg+xml" href="assets/brand/gradivo-favicon.svg" />
     <HeadOutlet />
-    
-    
 </head>
-
 <body>
     <Routes />
     <ReconnectModal />
+    <script>
+        document.addEventListener('input', function (event) {
+            if (!event.target.matches('#register-password, #register-confirm-password')) return;
+            const password = document.getElementById('register-password');
+            const confirmation = document.getElementById('register-confirm-password');
+            const submit = document.querySelector('button[type="submit"]');
+            if (!password || !confirmation || !submit) return;
+            const checks = {
+                length: password.value.length >= 8,
+                upper: /[A-Z]/.test(password.value),
+                lower: /[a-z]/.test(password.value),
+                digit: /[0-9]/.test(password.value),
+                symbol: /[^a-zA-Z0-9]/.test(password.value),
+                match: password.value.length > 0 && password.value === confirmation.value
+            };
+            let valid = true;
+            Object.entries(checks).forEach(function (entry) {
+                const item = document.querySelector('[data-password-rule="' + entry[0] + '"]');
+                if (!item) return;
+                item.querySelector('span').textContent = entry[1] ? '[x]' : '[ ]';
+                item.classList.toggle('text-green-700', entry[1]);
+                valid = valid && entry[1];
+            });
+            submit.disabled = !valid;
+            submit.classList.toggle('opacity-50', !valid);
+        });
+    </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
-
 </html>

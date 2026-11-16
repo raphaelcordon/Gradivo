@@ -81,7 +81,7 @@
         _reviewItems = catalogue?.Items
             .Where(item => item.PersonalStatus != LearnerVocabularyStatus.Confident)
             .OrderBy(item => item.PersonalStatus == LearnerVocabularyStatus.Learning ? 0 : 1)
-            .ThenBy(item => item.Lemma, StringComparer.Ordinal)
+            .ThenBy(_ => Random.Shared.Next())
             .Take(10)
             .ToList() ?? [];
     }

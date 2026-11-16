@@ -35,7 +35,7 @@ public static class DependencyInjection
         services.AddDbContext<GradivoIdentityDbContext>(options => options.UseNpgsql(connectionString));
         services.AddIdentityCore<ApplicationUser>(options =>
             {
-                options.Password.RequiredLength = 12;
+                options.Password.RequiredLength = 8;
                 options.Password.RequiredUniqueChars = 4;
                 options.Password.RequireDigit = true;
                 options.Password.RequireLowercase = true;

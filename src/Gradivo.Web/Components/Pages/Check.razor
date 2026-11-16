@@ -72,7 +72,7 @@ else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQ
 
         @if (GetPersistentResponse(persistentQuestion.Id) is { } response)
         {
-            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="response.Explanation" Next="MoveNext" />
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@response.Explanation" Next="MoveNext" />
         }
         else
         {
