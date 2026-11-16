@@ -1,10 +1,9 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **11A — Learner Vocabulary Inventory Foundation**  
+**Active milestone:** Iteration **11B — German A1.1 Vocabulary Foundation**  
 **Status:** **IN PROGRESS**  
-**Next planned work:** Establish the SQL-first personal vocabulary inventory contract,
-authenticated service and isolated PostgreSQL coverage before adding curated vocabulary content.
+**Next planned work:** Review and install the first curated German A1.1 vocabulary content package.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -240,6 +239,20 @@ does not return the central vocabulary catalogue; the following inventory UI
 slice will combine catalogue data with these personal states. State writes use
 an atomic database upsert, so concurrent changes to the same learner/word pair
 cannot create duplicate records.
+
+## 11A acceptance and 11B start
+
+The project owner built the application, ran all tests, applied the additive
+schema upgrade to the existing development database and confirmed that the
+application runs correctly. Iteration 11A is accepted.
+
+Iteration 11B introduces `database/content/003_german_a11_vocabulary.sql`:
+90 German A1.1 vocabulary items across five topics. The first slice includes
+20 verbs, 25 nouns, personal pronouns, articles, question words, adjectives,
+adverbs, prepositions, conjunctions and numbers one through seven. Every item
+is linked to A1.1 and one vocabulary topic. Verb lexical JSON preserves the
+infinitive, regular/irregular classification, auxiliary and past participle;
+it is preparation for a future verb-form engine, not that engine itself.
 
 ## Acceptance gate
 

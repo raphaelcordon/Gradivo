@@ -39,7 +39,7 @@ Future scripts should use ordered filenames under `database/content`, fixed revi
 
 ## Deferred items
 
-This foundation deliberately defers accusative and dative cases, plural forms, separable verbs, modal verbs, adjective endings, past tense, subordinate clauses, detailed article declension, vocabulary, questions, learner progress, and UI work. It also defers an A1.2 level and all higher levels.
+This foundation deliberately defers accusative and dative cases, plural forms, separable verbs, modal verbs, adjective endings, past tense, subordinate clauses, detailed article declension, learner progress, and UI work. The first vocabulary foundation is maintained separately in `003_german_a11_vocabulary.sql`. It also defers an A1.2 level and all higher levels.
 
 ## Manual review and application
 

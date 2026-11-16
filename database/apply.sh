@@ -129,6 +129,7 @@ if [[ "$DB_RESET" == "1" || "$existing_objects" == "0" ]]; then
 
     apply_script "content/001_german_a11_foundation.sql"
     apply_script "content/002_german_a11_questions.sql"
+    apply_script "content/003_german_a11_vocabulary.sql"
 else
     learner_vocabulary_inventory_exists="$(psql_cmd -q -t -A -c "
         SELECT CASE WHEN
@@ -141,6 +142,21 @@ else
         apply_script "schema/004_learner_vocabulary_inventory.sql"
     else
         echo ">> All known additive schema upgrades are already applied."
+    fi
+
+    german_a11_vocabulary_exists="$(psql_cmd -q -t -A -c "
+        SELECT CASE WHEN EXISTS (
+            SELECT 1
+            FROM vocabulary_item
+            WHERE id = '019a6d00-0001-7000-8000-000000000401'::uuid
+        ) THEN 1 ELSE 0 END;
+    ")"
+
+    if [[ "$german_a11_vocabulary_exists" == "0" ]]; then
+        echo ">> Applying additive curriculum content..."
+        apply_script "content/003_german_a11_vocabulary.sql"
+    else
+        echo ">> All known additive curriculum content is already applied."
     fi
 fi
 

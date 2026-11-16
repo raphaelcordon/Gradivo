@@ -25,5 +25,21 @@ public sealed class PostgreSqlFixtureTests(PostgreSqlFixture fixture)
             await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(18, publicTableCount);
+
+        await using var vocabularyCommand = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM vocabulary_item;",
+            connection);
+        var vocabularyItemCount = Convert.ToInt64(
+            await vocabularyCommand.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(90, vocabularyItemCount);
+
+        await using var verbCommand = new NpgsqlCommand(
+            "SELECT COUNT(*) FROM vocabulary_item WHERE part_of_speech = 2;",
+            connection);
+        var verbCount = Convert.ToInt64(
+            await verbCommand.ExecuteScalarAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(20, verbCount);
     }
 }

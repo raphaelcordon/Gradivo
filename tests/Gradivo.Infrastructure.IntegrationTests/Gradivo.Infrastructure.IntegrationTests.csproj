@@ -40,6 +40,9 @@
     <None Include="../../database/content/002_german_a11_questions.sql"
           Link="DatabaseScripts/006_content_german_a11_questions.sql"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/content/003_german_a11_vocabulary.sql"
+          Link="DatabaseScripts/007_content_german_a11_vocabulary.sql"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
