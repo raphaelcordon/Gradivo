@@ -115,7 +115,7 @@ public sealed class LearnerVocabularyInventoryPostgreSqlIntegrationTests(Postgre
         Assert.Equal("de", catalogue.LanguageCode);
         Assert.Equal("A1.1", catalogue.LevelCode);
         Assert.Equal(90, catalogue.Items.Count);
-        var gehen = Assert.Single(catalogue.Items.Where(item => item.Id == gehenId));
+        var gehen = Assert.Single(catalogue.Items, item => item.Id == gehenId);
         Assert.Equal("gehen", gehen.Lemma);
         Assert.Equal(LearnerVocabularyStatus.Confident, gehen.PersonalStatus);
         Assert.NotEmpty(gehen.Topics);
