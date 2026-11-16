@@ -90,6 +90,37 @@ public sealed class LearnerVocabularyInventoryPostgreSqlIntegrationTests(Postgre
                 TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Catalogue_returns_the_a11_vocabulary_with_the_authenticated_learners_state()
+    {
+        var connectionString = await databaseFixture.CreateDatabaseAsync();
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
+        await using var provider = CreateServiceProvider(connectionString, learnerId);
+        var inventoryService = provider.GetRequiredService<ILearnerVocabularyInventoryService>();
+        var catalogueService = provider.GetRequiredService<IVocabularyCatalogueService>();
+        var languageLevelId = await GetGermanA11LanguageLevelIdAsync(
+            connectionString,
+            TestContext.Current.CancellationToken);
+        var gehenId = Guid.Parse("019a6d00-0001-7000-8000-000000000409");
+
+        await inventoryService.SetStateAsync(
+            gehenId,
+            LearnerVocabularyStatus.Confident,
+            TestContext.Current.CancellationToken);
+        var catalogue = await catalogueService.GetForLevelAsync(
+            languageLevelId,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(catalogue);
+        Assert.Equal("de", catalogue.LanguageCode);
+        Assert.Equal("A1.1", catalogue.LevelCode);
+        Assert.Equal(90, catalogue.Items.Count);
+        var gehen = Assert.Single(catalogue.Items.Where(item => item.Id == gehenId));
+        Assert.Equal("gehen", gehen.Lemma);
+        Assert.Equal(LearnerVocabularyStatus.Confident, gehen.PersonalStatus);
+        Assert.NotEmpty(gehen.Topics);
+    }
+
     private static ServiceProvider CreateServiceProvider(string connectionString, Guid learnerId)
     {
         var configuration = new ConfigurationManager
@@ -154,6 +185,18 @@ public sealed class LearnerVocabularyInventoryPostgreSqlIntegrationTests(Postgre
             .Options;
 
         return new GradivoDbContext(options);
+    }
+
+    private static async Task<Guid> GetGermanA11LanguageLevelIdAsync(
+        string connectionString,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateDbContext(connectionString);
+
+        return await context.LanguageLevels
+            .Where(level => level.Language.Code == "de" && level.Code == "A1.1")
+            .Select(level => level.Id)
+            .SingleAsync(cancellationToken);
     }
 
     private sealed class TestAuthenticatedLearnerService(Guid learnerId) : IAuthenticatedLearnerService

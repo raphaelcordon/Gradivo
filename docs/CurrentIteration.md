@@ -1,9 +1,10 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **11B — German A1.1 Vocabulary Foundation**  
+**Active milestone:** Iteration **11D — Learner Vocabulary Inventory Experience**  
 **Status:** **IN PROGRESS**  
-**Next planned work:** Review and install the first curated German A1.1 vocabulary content package.
+**Next planned work:** Present the A1.1 vocabulary catalogue with personal
+states, topic navigation and search in the authenticated learner experience.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -253,6 +254,14 @@ adverbs, prepositions, conjunctions and numbers one through seven. Every item
 is linked to A1.1 and one vocabulary topic. Verb lexical JSON preserves the
 infinitive, regular/irregular classification, auxiliary and past participle;
 it is preparation for a future verb-form engine, not that engine itself.
+
+The project owner confirmed that the vocabulary items are installed in the
+database. Iteration 11B is accepted.
+
+Iteration 11C adds a learner-safe catalogue query that combines the A1.1
+curriculum catalogue with only the authenticated learner's personal vocabulary
+states. The project owner built the application and ran the tests successfully;
+Iteration 11C is accepted.
 
 ## Acceptance gate
 
