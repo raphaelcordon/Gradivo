@@ -6,6 +6,8 @@
     --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
+    --color-emerald-50: oklch(97.9% 0.021 166.113);
+    --color-emerald-700: oklch(50.8% 0.118 165.612);
     --color-zinc-50: oklch(98.5% 0 none);
     --color-zinc-200: oklch(92% 0.004 286.32);
     --color-zinc-300: oklch(87.1% 0.006 286.286);
@@ -449,6 +451,9 @@
   .border-\[\#b42318\] {
     border-color: #b42318;
   }
+  .border-emerald-700 {
+    border-color: var(--color-emerald-700);
+  }
   .border-outline {
     border-color: var(--color-outline);
   }
@@ -475,6 +480,9 @@
   }
   .bg-canvas {
     background-color: var(--color-canvas);
+  }
+  .bg-emerald-50 {
+    background-color: var(--color-emerald-50);
   }
   .bg-paper {
     background-color: var(--color-paper);

@@ -1,0 +1,103 @@
+@page "/vocabulary/practice"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Gradivo.Application.Vocabulary
+@using Gradivo.Domain.Enums
+@using Microsoft.AspNetCore.Authorization
+@inject IVocabularyCatalogueService VocabularyCatalogue
+@inject ILearnerVocabularyInventoryService VocabularyInventory
+
+<PageTitle>Vocabulary practice</PageTitle>
+
+<main class="mx-auto max-w-2xl px-5 py-10">
+    <a class="text-action text-sm" href="/vocabulary">Back to vocabulary</a>
+    <p class="mt-8 text-sm font-semibold text-zinc-600">German A1.1 vocabulary</p>
+    <h1 class="mt-2 text-4xl font-semibold">Practice words</h1>
+    <p class="mt-4 text-zinc-700">This short review prioritises words you are still learning. Your answer is private; only the choice you make after revealing the answer updates your inventory.</p>
+
+    @if (_reviewItems is null)
+    {
+        <p class="mt-8">Preparing your practice…</p>
+    }
+    else if (_reviewItems.Count == 0)
+    {
+        <section class="mt-8 border border-zinc-200 p-5">
+            <h2 class="text-xl font-semibold">Nothing to review right now</h2>
+            <p class="mt-2 text-zinc-700">All of your A1.1 words are marked as confident. You can change a word's familiarity in your inventory at any time.</p>
+        </section>
+    }
+    else if (CurrentItem is { } item)
+    {
+        <p class="mt-8 text-sm text-zinc-600">Word @(_currentIndex + 1) of @_reviewItems.Count</p>
+        <section class="mt-4 border border-zinc-200 p-5">
+            <p class="text-sm font-semibold text-zinc-600">What does this German word mean?</p>
+            <h2 class="mt-3 text-4xl font-semibold">@item.Lemma</h2>
+
+            @if (!_answerRevealed)
+            {
+                <label class="mt-8 block text-sm font-semibold" for="answer">Your answer</label>
+                <input id="answer" class="input-control mt-2" @bind="_answer" autofocus />
+                <button class="primary-action mt-4" type="button" @onclick="RevealAnswer">Reveal answer</button>
+            }
+            else
+            {
+                <div class="mt-8 border-l-4 border-emerald-700 bg-emerald-50 p-4">
+                    <p class="font-semibold">Answer</p>
+                    <p class="mt-1 text-lg">@item.Translation</p>
+                </div>
+                <p class="mt-6 text-sm font-semibold">How did that feel?</p>
+                <div class="mt-3 flex flex-wrap gap-3">
+                    <button class="secondary-action" type="button" @onclick="() => SetFamiliarityAsync(LearnerVocabularyStatus.Learning)">Keep learning</button>
+                    <button class="primary-action" type="button" @onclick="() => SetFamiliarityAsync(LearnerVocabularyStatus.Confident)">I know it</button>
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="mt-8 border border-zinc-200 p-5">
+            <h2 class="text-xl font-semibold">Practice complete</h2>
+            <p class="mt-2 text-zinc-700">You have reviewed every word selected for this session.</p>
+            <a class="primary-action mt-6 inline-flex" href="/vocabulary">Return to vocabulary</a>
+        </section>
+    }
+</main>
+
+@code {
+    private const string GermanA11LanguageLevelId = "019a6c00-0001-7000-8000-000000000010";
+
+    private IReadOnlyList<VocabularyCatalogueItemDto>? _reviewItems;
+    private int _currentIndex;
+    private string _answer = string.Empty;
+    private bool _answerRevealed;
+
+    private VocabularyCatalogueItemDto? CurrentItem => _reviewItems is not null && _currentIndex < _reviewItems.Count
+        ? _reviewItems[_currentIndex]
+        : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+        _reviewItems = catalogue?.Items
+            .Where(item => item.PersonalStatus != LearnerVocabularyStatus.Confident)
+            .OrderBy(item => item.PersonalStatus == LearnerVocabularyStatus.Learning ? 0 : 1)
+            .ThenBy(item => item.Lemma, StringComparer.Ordinal)
+            .Take(10)
+            .ToList() ?? [];
+    }
+
+    private void RevealAnswer() => _answerRevealed = true;
+
+    private async Task SetFamiliarityAsync(LearnerVocabularyStatus status)
+    {
+        if (CurrentItem is not { } item)
+        {
+            return;
+        }
+
+        await VocabularyInventory.SetStateAsync(item.Id, status);
+        _currentIndex++;
+        _answer = string.Empty;
+        _answerRevealed = false;
+    }
+}
