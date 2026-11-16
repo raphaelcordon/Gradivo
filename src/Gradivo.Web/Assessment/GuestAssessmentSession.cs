@@ -5,22 +5,25 @@ namespace Gradivo.Web.Assessment;
 
 public sealed class GuestAssessmentSession(IAssessmentQuestionService questionService)
 {
-    private readonly List<GuestAssessmentResponse> responses = [];
-    private IReadOnlyList<AssessmentQuestionDto> questions = [];
+    private readonly List<GuestAssessmentResponse> _responses = [];
+    private IReadOnlyList<AssessmentQuestionDto> _questions = [];
 
-    public IReadOnlyList<AssessmentQuestionDto> Questions => questions;
+    public IReadOnlyList<AssessmentQuestionDto> Questions => _questions;
     public int CurrentIndex { get; private set; }
-    public bool IsComplete => questions.Count > 0 && responses.Count == questions.Count;
+    public bool IsComplete => _questions.Count > 0 && _responses.Count == _questions.Count;
     public AssessmentQuestionDto? CurrentQuestion =>
-        CurrentIndex < questions.Count ? questions[CurrentIndex] : null;
+        CurrentIndex < _questions.Count ? _questions[CurrentIndex] : null;
     public GuestAssessmentResponse? CurrentResponse => CurrentQuestion is null
         ? null
-        : responses.SingleOrDefault(response => response.QuestionId == CurrentQuestion.Id);
+        : _responses.SingleOrDefault(response => response.QuestionId == CurrentQuestion.Id);
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        questions = await questionService.GetGermanA11QuestionsAsync(cancellationToken);
-        responses.Clear();
+        _questions = (await questionService.GetGermanA11QuestionsAsync(cancellationToken))
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(AssessmentQuestionSelection.QuestionsPerAssessment)
+            .ToList();
+        _responses.Clear();
         CurrentIndex = 0;
     }
 
@@ -35,7 +38,7 @@ public sealed class GuestAssessmentSession(IAssessmentQuestionService questionSe
         }
 
         var evaluation = await questionService.EvaluateAsync(question.Id, response, cancellationToken);
-        responses.Add(new GuestAssessmentResponse(
+        _responses.Add(new GuestAssessmentResponse(
             question.Id,
             response,
             evaluation.IsCorrect,
@@ -54,11 +57,11 @@ public sealed class GuestAssessmentSession(IAssessmentQuestionService questionSe
 
     public AssessmentSummary GetSummary()
     {
-        var correct = responses.Count(response => response.IsCorrect);
-        var byTopic = responses
+        var correct = _responses.Count(response => response.IsCorrect);
+        var byTopic = _responses
             .Where(response => !string.IsNullOrWhiteSpace(response.GrammarTopic))
             .GroupBy(response => response.GrammarTopic!)
-            .OrderBy(group => group.Key)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => new AssessmentTopicSummary(
                 group.Key,
                 group.Count(),
@@ -66,10 +69,10 @@ public sealed class GuestAssessmentSession(IAssessmentQuestionService questionSe
             .ToList();
 
         return new AssessmentSummary(
-            questions.Count,
+            _questions.Count,
             correct,
-            responses.Count - correct,
-            questions.Count == 0 ? 0 : correct * 100 / questions.Count,
+            _responses.Count - correct,
+            _questions.Count == 0 ? 0 : correct * 100 / _questions.Count,
             byTopic);
     }
 }

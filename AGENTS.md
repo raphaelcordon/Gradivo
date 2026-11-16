@@ -13,7 +13,7 @@ These instructions apply to every coding task in this repository. Read the relev
 
 ## Project context
 
-Gradivo is a language-competency assessment and diagnostic application, not a gamified language course or a formal CEFR certification service. The MVP assessment content is German A1.1 (12 questions: 6 multiple-choice, 6 fill-in-the-blank). Avoid unapproved product expansion.
+Gradivo is a language-competency assessment and diagnostic application, not a gamified language course or a formal CEFR certification service. The MVP assessment content is German A1.1 (36 questions: 18 multiple-choice, 18 fill-in-the-blank). Avoid unapproved product expansion.
 
 - .NET 10 / C#, Blazor Interactive Server, PostgreSQL, EF Core with Npgsql, xUnit.
 - Modular monolith: `src/Gradivo.Domain`, `src/Gradivo.Application`, `src/Gradivo.Data`, `src/Gradivo.Infrastructure`, `src/Gradivo.Web`.

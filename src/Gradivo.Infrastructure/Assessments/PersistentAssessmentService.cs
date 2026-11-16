@@ -65,6 +65,11 @@ internal sealed class PersistentAssessmentService(
             throw new InvalidOperationException("No eligible questions are available for this language level.");
         }
 
+        var selectedQuestions = questions
+            .OrderBy(_ => Random.Shared.Next())
+            .Take(AssessmentQuestionSelection.QuestionsPerAssessment)
+            .ToList();
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         var session = new AssessmentSession
@@ -77,7 +82,7 @@ internal sealed class PersistentAssessmentService(
             CreatedAtUtc = DateTimeOffset.UtcNow
         };
 
-        foreach (var questionWithIndex in questions.Select((question, index) => new { question, index }))
+        foreach (var questionWithIndex in selectedQuestions.Select((question, index) => new { question, index }))
         {
             var question = questionWithIndex.question;
             var topics = question.QuestionGrammarTopics

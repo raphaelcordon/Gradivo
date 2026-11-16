@@ -1,15 +1,116 @@
 # Gradivo — Current Iteration
 
-**Updated:** 2026-11-15  
-**Active milestone:** Iteration **11D — Learner Vocabulary Inventory Experience**  
-**Status:** **IN PROGRESS**  
-**Next planned work:** Present the A1.1 vocabulary catalogue with personal
-states, topic navigation and search in the authenticated learner experience.
+**Updated:** 2026-11-16  
+**Active milestone:** Iteration **12 — Integrated Learner Progress and Diagnostic Diversity**  
+**Status:** **PLANNED**  
+**Next planned work:** Establish the bounded implementation assignments for
+assessment-content expansion, diversified question selection, an integrated
+learner progress view, and vocabulary-practice refinements.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
 > the project owner. No commands, builds, tests, database operations or Git
 > operations are authorized for Codex.
+
+## Iteration 12 approved direction
+
+Iteration 11 is complete. Iteration 12 joins two related product needs without
+turning Gradivo into a certification product or a general mastery platform:
+
+1. Increase the useful variety of the German A1.1 diagnostic assessment.
+2. Give authenticated learners one clear view of their assessment and
+   vocabulary activity.
+
+### CEFR language and product boundary
+
+Gradivo uses CEFR only as a **curriculum reference**. It helps learners
+understand the expectations of a curriculum stage, interpret diagnostic
+responses and identify what to study next. Gradivo does not certify
+proficiency, award a CEFR level, issue a certificate, or replace an official
+assessment.
+
+This boundary applies to assessment results, vocabulary views, dashboards,
+calls to action and any future learner-facing copy. Do not derive or display a
+combined proficiency score, CEFR-achievement badge, official-level claim or
+certificate from assessment responses or learner-recorded vocabulary states.
+
+### 12A — Assessment content and diagnostic variety
+
+- Expand the reviewed German A1.1 question bank using the existing supported
+  question types: MultipleChoice and FillBlank.
+- Keep the work editorially reviewed and mapped to the existing curriculum
+  topics; do not silently add language levels, question types or certification
+  claims.
+- Design selection so a session maintains topic coverage while avoiding
+  unnecessary recent repeats for the same learner when sufficient eligible
+  content exists.
+- Preserve immutable question snapshots: later source-content changes must not
+  alter completed or in-progress historical sessions.
+
+Changing randomization alone cannot solve repetition while the available bank
+contains only twelve questions. Content expansion and selection behaviour are
+therefore complementary, independently reviewable assignments.
+
+### 12B — Integrated learner progress view
+
+- Add an authenticated learner-facing progress view that places assessment
+  activity and vocabulary activity together while retaining their distinct
+  meanings.
+- Assessment information may include session activity, historical results and
+  diagnostic topics covered. Vocabulary information may include catalogue
+  counts, learner-recorded familiarity states and practice activity.
+- Provide clear, non-certifying next actions, such as resuming an assessment,
+  reviewing a historical diagnostic result or continuing words marked as
+  learning.
+- Do not collapse these signals into a single score, mastery percentage or
+  claimed language level.
+
+### 12C — Vocabulary-practice continuity
+
+- Refine the existing independent practice flow to favour items with no
+  learner-recorded state or a Learning state.
+- Avoid unnecessary repetition within a practice session.
+- Make explicit state changes and return to the filtered inventory clear and
+  accessible on small screens.
+
+### Recommended implementation sequence
+
+1. **12A.1:** define the expanded reviewed question content and its topic
+   coverage.
+2. **12A.2:** implement and test diversified learner-safe question selection
+   against the approved content.
+3. **12B:** implement the integrated progress read model and learner view.
+4. **12C:** refine vocabulary-practice continuity and accessibility.
+5. **12D:** reconcile learner-facing language, documentation and acceptance
+   checks across the completed work.
+
+Each assignment remains bounded. The project owner must explicitly authorize
+the next implementation assignment before source, schema or content changes.
+
+### 12A.1 implementation record
+
+The reviewed-content expansion has been prepared in
+`database/content/004_german_a11_additional_questions.sql`. It adds 24 German
+A1.1 questions to the original 12, for a total catalogue of 36: 18
+MultipleChoice and 18 FillBlank. Each of the nine existing grammar topics now
+has four mapped questions. The additive installer recognizes and applies the
+new content for an existing recognized Gradivo database.
+
+This record does not establish that the script has been applied or validated.
+The project owner must review the pedagogy, apply the content to the intended
+database, and run the relevant build and test checks before accepting 12A.1.
+
+### 12A.2 implementation record
+
+Both assessment journeys now select a random set of up to 20 eligible German
+A1.1 questions. Guest assessments keep that selection only for the current
+browser session. Authenticated assessments snapshot the selected questions at
+session creation, so a returning learner receives the same saved set and later
+catalogue changes do not alter it. When fewer than 20 eligible questions exist,
+the available questions are used.
+
+The guest feedback view now evaluates and displays the question explanation
+instead of rendering the literal text `guestQuestion.Explanation`.
 
 ## Verified baseline
 

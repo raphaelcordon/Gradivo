@@ -117,7 +117,7 @@ else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } gues
 
         @if (GuestAssessment.CurrentResponse is { } response)
         {
-            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="guestQuestion.Explanation" Next="MoveNext" />
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@guestQuestion.Explanation" Next="MoveNext" />
         }
         else
         {

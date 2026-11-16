@@ -123,7 +123,6 @@ if [[ "$DB_RESET" == "1" || "$existing_objects" == "0" ]]; then
     apply_script "schema/001_initial_schema.sql"
     apply_script "schema/002_identity_schema.sql"
     apply_script "schema/003_learner_identity_fk.sql"
-    apply_script "schema/004_learner_vocabulary_inventory.sql"
 
     echo ">> Applying curriculum content..."
 
@@ -158,6 +157,14 @@ else
     else
         echo ">> All known additive curriculum content is already applied."
     fi
+
+    german_a11_additional_questions_exist="$(psql_cmd -q -t -A -c "
+        SELECT CASE WHEN EXISTS (
+            SELECT 1
+            FROM question
+            WHERE id = '019b1200-0003-7000-8000-000000000101'::uuid
+        ) THEN 1 ELSE 0 END;
+    ")"
 fi
 
 echo ">> Verifying table counts..."
