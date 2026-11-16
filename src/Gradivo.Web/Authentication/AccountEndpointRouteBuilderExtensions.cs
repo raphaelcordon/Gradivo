@@ -32,6 +32,15 @@ public static class AccountEndpointRouteBuilderExtensions
             .WithMetadata(new RequireAntiforgeryTokenAttribute())
             .RequireRateLimiting(AccountRateLimitPolicies.EmailRequest);
         endpoints.MapPost("/account/actions/reset-password", ResetPasswordAsync).WithMetadata(new RequireAntiforgeryTokenAttribute());
+        endpoints.MapPost("/account/actions/change-email", ChangeEmailAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireAuthorization()
+            .RequireRateLimiting(AccountRateLimitPolicies.EmailRequest);
+        endpoints.MapPost("/account/actions/confirm-email-change", ConfirmEmailChangeAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute());
+        endpoints.MapPost("/account/actions/change-password", ChangePasswordAsync)
+            .WithMetadata(new RequireAntiforgeryTokenAttribute())
+            .RequireAuthorization();
 
         return endpoints;
     }
@@ -250,6 +259,112 @@ public static class AccountEndpointRouteBuilderExtensions
         return AccountRedirect("/account/reset-password", "invalid-link");
     }
 
+    private static async Task<IResult> ChangeEmailAsync(
+        HttpContext context,
+        UserManager<ApplicationUser> userManager,
+        IAccountEmailSender emailSender,
+        IOptions<EmailDeliveryOptions> emailOptions,
+        IHostEnvironment environment,
+        ILogger<AccountEndpointLogCategory> logger)
+    {
+        var user = await userManager.GetUserAsync(context.User);
+        if (user is null)
+        {
+            return Results.Challenge();
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        var newEmail = form["email"].ToString().Trim();
+        if (!IsValidEmail(newEmail) || string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return AccountRedirect("/account/settings", "invalid-email-change");
+        }
+
+        try
+        {
+            var token = await userManager.GenerateChangeEmailTokenAsync(user, newEmail);
+            var link = CreateChangeEmailLink(emailOptions.Value, environment, user.Id, newEmail, token);
+            await emailSender.SendAsync(new AccountEmailMessage(
+                newEmail,
+                "Confirm your new Gradivo email address",
+                $"<p>Confirm your new email address by selecting <a href=\"{HtmlEncoder.Default.Encode(link)}\">Confirm email change</a>.</p>",
+                $"Confirm your new Gradivo email address: {link}"), CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Email-change confirmation delivery failed");
+            return AccountRedirect("/account/settings", "delivery-unavailable");
+        }
+
+        return AccountRedirect("/account/settings", "email-change-requested");
+    }
+
+    private static async Task<IResult> ConfirmEmailChangeAsync(
+        HttpContext context,
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager,
+        ILogger<AccountEndpointLogCategory> logger)
+    {
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        if (!TryReadActionParameters(form["user"].ToString(), form["token"].ToString(), out var userId, out var token))
+        {
+            return AccountRedirect("/account/settings", "invalid-email-change-link");
+        }
+
+        var newEmail = form["email"].ToString().Trim();
+        if (!IsValidEmail(newEmail))
+        {
+            return AccountRedirect("/account/settings", "invalid-email-change-link");
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return AccountRedirect("/account/settings", "invalid-email-change-link");
+        }
+
+        var result = await userManager.ChangeEmailAsync(user, newEmail, token);
+        if (!result.Succeeded)
+        {
+            logger.LogWarning("Identity rejected an email-change token. Error codes: {ErrorCodes}", string.Join(", ", result.Errors.Select(error => error.Code)));
+            return AccountRedirect("/account/settings", "invalid-email-change-link");
+        }
+
+        await userManager.SetUserNameAsync(user, newEmail);
+        await signInManager.RefreshSignInAsync(user);
+        return AccountRedirect("/account/settings", "email-changed");
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(
+        HttpContext context,
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager)
+    {
+        var user = await userManager.GetUserAsync(context.User);
+        if (user is null)
+        {
+            return Results.Challenge();
+        }
+
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        var currentPassword = form["currentPassword"].ToString();
+        var newPassword = form["newPassword"].ToString();
+        var confirmPassword = form["confirmPassword"].ToString();
+        if (string.IsNullOrWhiteSpace(currentPassword) || string.IsNullOrWhiteSpace(newPassword) || newPassword != confirmPassword)
+        {
+            return AccountRedirect("/account/settings", "invalid-password-change");
+        }
+
+        var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            return AccountRedirect("/account/settings", IsPasswordPolicyFailure(result.Errors) ? "password-rejected" : "invalid-password-change");
+        }
+
+        await signInManager.RefreshSignInAsync(user);
+        return AccountRedirect("/account/settings", "password-changed");
+    }
+
     private static IResult AccountRedirect(string path, string status, string? returnUrl = null, Guid? userId = null, string? token = null)
     {
         var query = new List<string> { $"status={Uri.EscapeDataString(status)}" };
@@ -268,6 +383,12 @@ public static class AccountEndpointRouteBuilderExtensions
         }
 
         return new Uri(baseUri, $"{path}?user={Uri.EscapeDataString(Encode(userId.ToString()))}&token={Uri.EscapeDataString(Encode(token))}").ToString();
+    }
+
+    private static string CreateChangeEmailLink(EmailDeliveryOptions settings, IHostEnvironment environment, Guid userId, string email, string token)
+    {
+        var actionLink = CreateActionLink(settings, environment, "/account/confirm-email-change", userId, token);
+        return $"{actionLink}&email={Uri.EscapeDataString(email)}";
     }
 
     private static bool TryReadActionParameters(string encodedUserId, string encodedToken, out Guid userId, out string token)

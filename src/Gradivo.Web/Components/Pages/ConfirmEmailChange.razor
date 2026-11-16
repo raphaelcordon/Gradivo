@@ -1,0 +1,40 @@
+@page "/account/confirm-email-change"
+@using Microsoft.AspNetCore.Components
+
+<PageTitle>Confirm email change | Gradivo</PageTitle>
+
+<section class="max-w-2xl">
+    <p class="text-sm font-medium text-zinc-600">Account settings</p>
+    <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Confirm your new email address</h1>
+    <p class="mt-4 text-zinc-700">Confirming will make <strong>@Email</strong> your new Gradivo sign-in email.</p>
+
+    @if (IsRequestValid)
+    {
+        <form class="mt-8" method="post" action="/account/actions/confirm-email-change">
+            <AntiforgeryToken />
+            <input name="user" type="hidden" value="@User" />
+            <input name="email" type="hidden" value="@Email" />
+            <input name="token" type="hidden" value="@Token" />
+            <button class="primary-action" type="submit">Confirm email change</button>
+        </form>
+    }
+    else
+    {
+        <p class="mt-8 border-l-4 border-[#b42318] bg-[#fff5f4] p-4 text-sm text-[#b42318]" role="alert">This email-change link is incomplete or invalid.</p>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "user")]
+    public string? User { get; set; }
+
+    [SupplyParameterFromQuery(Name = "email")]
+    public string? Email { get; set; }
+
+    [SupplyParameterFromQuery(Name = "token")]
+    public string? Token { get; set; }
+
+    private bool IsRequestValid => !string.IsNullOrWhiteSpace(User)
+        && !string.IsNullOrWhiteSpace(Email)
+        && !string.IsNullOrWhiteSpace(Token);
+}
