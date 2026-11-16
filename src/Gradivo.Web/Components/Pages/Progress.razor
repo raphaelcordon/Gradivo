@@ -1,0 +1,96 @@
+@page "/progress"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Gradivo.Application.Assessments
+@using Gradivo.Application.Vocabulary
+@using Gradivo.Domain.Enums
+@using Microsoft.AspNetCore.Authorization
+@inject IPersistentAssessmentService PersistentAssessment
+@inject IVocabularyCatalogueService VocabularyCatalogue
+
+<PageTitle>Your progress</PageTitle>
+
+<main class="max-w-4xl">
+    <p class="text-sm font-semibold text-zinc-600">German A1.1</p>
+    <h1 class="mt-2 text-4xl font-semibold">Your learning progress</h1>
+    <p class="mt-4 max-w-2xl text-zinc-700">See your assessment and vocabulary work together in one place.</p>
+
+    @if (_isLoading)
+    {
+        <p class="mt-8 text-zinc-700">Loading your progress…</p>
+    }
+    else
+    {
+        <section class="mt-8 grid gap-5 md:grid-cols-2">
+            <article class="border border-zinc-200 p-6">
+                <p class="text-sm font-semibold text-zinc-600">Assessment</p>
+                <h2 class="mt-2 text-2xl font-semibold">@AssessmentHeading</h2>
+                <p class="mt-4 text-zinc-700">@AssessmentDescription</p>
+                <a class="primary-action mt-6 inline-flex" href="@AssessmentLink">@AssessmentAction</a>
+            </article>
+
+            <article class="border border-zinc-200 p-6">
+                <p class="text-sm font-semibold text-zinc-600">Vocabulary</p>
+                <h2 class="mt-2 text-2xl font-semibold">@_vocabularyCount words in A1.1</h2>
+                <dl class="mt-4 grid grid-cols-2 gap-3 text-zinc-700">
+                    <div><dt class="text-sm text-zinc-600">Learning</dt><dd class="text-2xl font-semibold">@_learningCount</dd></div>
+                    <div><dt class="text-sm text-zinc-600">Confident</dt><dd class="text-2xl font-semibold">@_confidentCount</dd></div>
+                </dl>
+                <a class="primary-action mt-6 inline-flex" href="/vocabulary/practice">Practice vocabulary</a>
+            </article>
+        </section>
+
+        <section class="mt-8 border border-zinc-200 p-6">
+            <h2 class="text-xl font-semibold">Keep going</h2>
+            <p class="mt-2 text-zinc-700">A little regular practice is more useful than trying to complete everything at once.</p>
+            <div class="mt-5 flex flex-wrap gap-3">
+                <a class="secondary-action" href="/check">Assessment</a>
+                <a class="secondary-action" href="/vocabulary">Vocabulary overview</a>
+            </div>
+        </section>
+    }
+</main>
+
+@code {
+    private const string GermanA11LanguageLevelId = "019a6c00-0001-7000-8000-000000000010";
+
+    private bool _isLoading = true;
+    private int _vocabularyCount;
+    private int _learningCount;
+    private int _confidentCount;
+    private PersistentAssessmentSessionDto? _latestAssessment;
+
+    private string AssessmentHeading => _latestAssessment is null
+        ? "No assessment yet"
+        : _latestAssessment.Status == AssessmentSessionStatus.Completed
+            ? $"{_latestAssessment.Questions.Count(question => question.IsCorrect == true)} correct answers"
+            : "Assessment in progress";
+
+    private string AssessmentDescription => _latestAssessment is null
+        ? "Start the A1.1 assessment to get a first picture of your current knowledge."
+        : _latestAssessment.Status == AssessmentSessionStatus.Completed
+            ? $"You answered {_latestAssessment.AnsweredQuestionCount} of {_latestAssessment.TotalQuestionCount} questions."
+            : $"You have answered {_latestAssessment.AnsweredQuestionCount} of {_latestAssessment.TotalQuestionCount} questions.";
+
+    private string AssessmentAction => _latestAssessment?.Status == AssessmentSessionStatus.InProgress
+        ? "Continue assessment"
+        : "Open assessment";
+
+    private string AssessmentLink => "/check";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Both services use the request's DbContext, so load their data sequentially.
+        // Concurrent EF Core operations on that context would fail at runtime.
+        var sessions = await PersistentAssessment.GetSessionsAsync();
+        var catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+
+        _latestAssessment = sessions.FirstOrDefault();
+
+        var items = catalogue?.Items ?? [];
+        _vocabularyCount = items.Count;
+        _learningCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Learning);
+        _confidentCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Confident);
+        _isLoading = false;
+    }
+}

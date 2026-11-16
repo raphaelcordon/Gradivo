@@ -16,7 +16,7 @@
 }
 else if (isAuthenticated && selectedSession is { } session)
 {
-    <section class="mx-auto max-w-2xl">
+    <section class="max-w-2xl">
         <a class="secondary-action" href="/results">Back to assessment history</a>
         <p class="mt-8 text-sm font-medium text-zinc-600">German A1.1 assessment</p>
         <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Saved assessment summary</h1>
@@ -40,7 +40,7 @@ else if (isAuthenticated && selectedSession is { } session)
 }
 else if (isAuthenticated)
 {
-    <section class="mx-auto max-w-2xl">
+    <section class="max-w-2xl">
         <p class="text-sm font-medium text-zinc-600">Your account</p>
         <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Assessment history</h1>
         @if (sessions.Count == 0)

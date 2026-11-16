@@ -1,24 +1,41 @@
+@using Gradivo.Web.Components.Account
 @inject NavigationManager Navigation
 
 <header class="border-b border-outline bg-paper">
-    <div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+    <div class="mx-auto flex min-h-14 max-w-6xl items-center gap-4 px-4 sm:min-h-16 sm:px-8">
         <a class="logo-link flex min-h-11 items-center px-1" href="/" aria-label="Gradivo overview">
             <img class="h-8 w-auto sm:h-9" src="assets/brand/gradivo-logo-horizontal.svg" alt="Gradivo" />
         </a>
-        @if (IsAssessmentRoute)
-        {
-            <a class="text-action text-sm" href="/">Exit assessment</a>
-        }
-        else
-        {
-            <a class="text-action hidden text-sm sm:inline" href="/check">Start an assessment</a>
-        }
+        <nav class="hidden flex-1 items-center justify-center gap-7 sm:flex" aria-label="Primary navigation">
+            <a class="@OverviewNavigationClass" href="/">Overview</a>
+            <a class="@CheckNavigationClass" href="/check">Check</a>
+            <a class="@VocabularyNavigationClass" href="/vocabulary">Vocabulary</a>
+            <a class="@ProgressNavigationClass" href="/progress">Progress</a>
+            <a class="@ResultsNavigationClass" href="/results">Results</a>
+        </nav>
+        <div class="ml-auto"><AccountActions /></div>
     </div>
-    <AccountActions />
 </header>
 
 @code {
-    private bool IsAssessmentRoute => new Uri(Navigation.Uri).AbsolutePath.Trim('/')
-        .StartsWith("check", StringComparison.OrdinalIgnoreCase);
+    private string OverviewNavigationClass => NavigationClass(string.Empty);
+    private string CheckNavigationClass => NavigationClass("check");
+    private string VocabularyNavigationClass => NavigationClass("vocabulary");
+    private string ProgressNavigationClass => NavigationClass("progress");
+    private string ResultsNavigationClass => NavigationClass("results");
+
+    private string NavigationClass(string path) =>
+        IsCurrent(path)
+            ? "nav-link flex min-h-11 items-center border-b-2 border-black px-1 text-sm font-semibold text-zinc-950"
+            : "nav-link flex min-h-11 items-center border-b-2 border-transparent px-1 text-sm text-zinc-600";
+
+    private bool IsCurrent(string path)
+    {
+        var currentPath = new Uri(Navigation.Uri).AbsolutePath.Trim('/');
+
+        return path.Length == 0
+            ? currentPath.Length == 0
+            : currentPath.Equals(path, StringComparison.OrdinalIgnoreCase)
+              || currentPath.StartsWith($"{path}/", StringComparison.OrdinalIgnoreCase);
+    }
 }
-@using Gradivo.Web.Components.Account

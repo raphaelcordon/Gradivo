@@ -3,8 +3,8 @@
 
 <AuthorizeView>
     <Authorized Context="authenticationState">
-        <div class="flex items-center gap-3 text-sm">
-            <span class="hidden max-w-44 truncate text-[#5e5e5e] sm:inline">@authenticationState.User.Identity?.Name</span>
+        <div class="flex items-center gap-2 text-sm">
+            <a class="hidden max-w-44 truncate text-action sm:inline" href="/account/settings">@authenticationState.User.Identity?.Name</a>
             <form method="post" action="/account/actions/sign-out">
                 <AntiforgeryToken />
                 <button type="submit" class="secondary-action">Sign out</button>
@@ -12,9 +12,9 @@
         </div>
     </Authorized>
     <NotAuthorized>
-        <div class="flex items-center gap-2 text-sm font-medium">
-            <a class="text-action inline-flex min-h-11 items-center px-3" href="/account/sign-in">Sign in</a>
-            <a class="secondary-action" href="/account/register">Create account</a>
+        <div class="flex items-center gap-1 text-sm font-medium sm:gap-2">
+            <a class="text-action inline-flex min-h-11 items-center px-2 sm:px-3" href="/account/sign-in">Sign in</a>
+            <a class="secondary-action whitespace-nowrap px-3 sm:px-4" href="/account/register">Create account</a>
         </div>
     </NotAuthorized>
 </AuthorizeView>

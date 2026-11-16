@@ -1,5 +1,5 @@
 @using AssessmentSummaryModel = Gradivo.Web.Assessment.AssessmentSummary
-<section class="mx-auto max-w-2xl">
+<section class="max-w-2xl">
     <p class="text-sm font-medium text-zinc-600">German A1.1 assessment</p><h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">Your assessment summary</h1>
     <p class="mt-4 max-w-prose text-zinc-700">This is a snapshot of performance on these questions. It does not establish a formal CEFR level or competency mastery.</p>
     <dl class="mt-8 grid grid-cols-2 border border-zinc-300 bg-white sm:grid-cols-4"><div class="border-b border-r border-zinc-200 p-4 sm:border-b-0"><dt class="text-sm text-zinc-600">Questions</dt><dd class="mt-1 text-2xl font-semibold">@Summary.TotalQuestions</dd></div><div class="border-b border-zinc-200 p-4 sm:border-b-0 sm:border-r"><dt class="text-sm text-zinc-600">Correct</dt><dd class="mt-1 text-2xl font-semibold">@Summary.CorrectAnswers</dd></div><div class="border-r border-zinc-200 p-4"><dt class="text-sm text-zinc-600">Incorrect</dt><dd class="mt-1 text-2xl font-semibold">@Summary.IncorrectAnswers</dd></div><div class="bg-zinc-50 p-4"><dt class="text-sm font-medium text-zinc-700">Score</dt><dd class="mt-1 font-brand text-3xl font-semibold">@Summary.Percentage%</dd></div></dl>

@@ -1,21 +1,57 @@
 @inject NavigationManager Navigation
 
-@if (!IsAssessmentRoute)
-{
-    <nav class="bottom-navigation fixed inset-x-0 bottom-0 z-10 border-t border-outline bg-paper sm:static sm:mt-0 sm:border-t-0" aria-label="Primary navigation">
-        <div class="mx-auto flex max-w-6xl justify-around px-2 sm:justify-start sm:gap-8 sm:px-8">
-            <a class="nav-link min-h-11" href="/" aria-current="@(IsCurrent("") ? "page" : null)">Overview</a>
-            <a class="nav-link min-h-11" href="/check" aria-current="@(IsCurrent("check") ? "page" : null)">Check</a>
-            <a class="nav-link min-h-11" href="/vocabulary" aria-current="@(IsCurrent("vocabulary") ? "page" : null)">Vocabulary</a>
-            <a class="nav-link min-h-11" href="/results" aria-current="@(IsCurrent("results") ? "page" : null)">Results</a>
-        </div>
-    </nav>
-}
+<nav class="bottom-navigation fixed inset-x-0 bottom-0 z-10 border-t border-outline bg-paper sm:hidden" aria-label="Primary navigation">
+    <div class="mx-auto grid max-w-6xl grid-cols-5 px-1">
+        <a class="@OverviewNavigationClass" href="/" aria-current="@OverviewAriaCurrent">
+            <span class="text-base leading-none" aria-hidden="true">⌂</span>
+            <span class="mt-1">Home</span>
+        </a>
+        <a class="@CheckNavigationClass" href="/check" aria-current="@CheckAriaCurrent">
+            <span class="text-base leading-none" aria-hidden="true">✓</span>
+            <span class="mt-1">Check</span>
+        </a>
+        <a class="@VocabularyNavigationClass" href="/vocabulary" aria-current="@VocabularyAriaCurrent">
+            <span class="text-sm font-semibold leading-none" aria-hidden="true">Aa</span>
+            <span class="mt-1">Words</span>
+        </a>
+        <a class="@ProgressNavigationClass" href="/progress" aria-current="@ProgressAriaCurrent">
+            <span class="text-base leading-none" aria-hidden="true">↗</span>
+            <span class="mt-1">Progress</span>
+        </a>
+        <a class="@ResultsNavigationClass" href="/results" aria-current="@ResultsAriaCurrent">
+            <span class="text-base leading-none" aria-hidden="true">◷</span>
+            <span class="mt-1">Results</span>
+        </a>
+    </div>
+</nav>
 
 @code {
-    private bool IsAssessmentRoute => IsCurrent("check");
-    private bool IsCurrent(string path) => string.Equals(
-        new Uri(Navigation.Uri).AbsolutePath.Trim('/'),
-        path,
-        StringComparison.OrdinalIgnoreCase);
+    private string OverviewNavigationClass => NavigationClass(string.Empty);
+    private string CheckNavigationClass => NavigationClass("check");
+    private string VocabularyNavigationClass => NavigationClass("vocabulary");
+    private string ProgressNavigationClass => NavigationClass("progress");
+    private string ResultsNavigationClass => NavigationClass("results");
+
+    private string? OverviewAriaCurrent => AriaCurrent(string.Empty);
+    private string? CheckAriaCurrent => AriaCurrent("check");
+    private string? VocabularyAriaCurrent => AriaCurrent("vocabulary");
+    private string? ProgressAriaCurrent => AriaCurrent("progress");
+    private string? ResultsAriaCurrent => AriaCurrent("results");
+
+    private string NavigationClass(string path) =>
+        IsCurrent(path)
+            ? "flex min-h-14 flex-col items-center justify-center border-t-2 border-black text-[10px] font-medium text-zinc-950"
+            : "flex min-h-14 flex-col items-center justify-center border-t-2 border-transparent text-[10px] font-medium text-zinc-600";
+
+    private string? AriaCurrent(string path) => IsCurrent(path) ? "page" : null;
+
+    private bool IsCurrent(string path)
+    {
+        var currentPath = new Uri(Navigation.Uri).AbsolutePath.Trim('/');
+
+        return path.Length == 0
+            ? currentPath.Length == 0
+            : currentPath.Equals(path, StringComparison.OrdinalIgnoreCase)
+              || currentPath.StartsWith($"{path}/", StringComparison.OrdinalIgnoreCase);
+    }
 }
