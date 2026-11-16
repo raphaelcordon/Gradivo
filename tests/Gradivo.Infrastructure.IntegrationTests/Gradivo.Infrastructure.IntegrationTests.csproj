@@ -31,11 +31,14 @@
     <None Include="../../database/schema/003_learner_identity_fk.sql"
           Link="DatabaseScripts/003_schema_learner_identity_fk.sql"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../database/schema/004_learner_vocabulary_inventory.sql"
+          Link="DatabaseScripts/004_schema_learner_vocabulary_inventory.sql"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../database/content/001_german_a11_foundation.sql"
-          Link="DatabaseScripts/004_content_german_a11_foundation.sql"
+          Link="DatabaseScripts/005_content_german_a11_foundation.sql"
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../database/content/002_german_a11_questions.sql"
-          Link="DatabaseScripts/005_content_german_a11_questions.sql"
+          Link="DatabaseScripts/006_content_german_a11_questions.sql"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

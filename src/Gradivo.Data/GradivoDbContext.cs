@@ -16,6 +16,7 @@ public sealed class GradivoDbContext(DbContextOptions<GradivoDbContext> options)
     public DbSet<VocabularyTopic> VocabularyTopics => Set<VocabularyTopic>();
     public DbSet<VocabularyItemTopic> VocabularyItemTopics => Set<VocabularyItemTopic>();
     public DbSet<VocabularyItemLevel> VocabularyItemLevels => Set<VocabularyItemLevel>();
+    public DbSet<LearnerVocabularyItem> LearnerVocabularyItems => Set<LearnerVocabularyItem>();
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<QuestionLevel> QuestionLevels => Set<QuestionLevel>();
     public DbSet<QuestionGrammarTopic> QuestionGrammarTopics => Set<QuestionGrammarTopic>();

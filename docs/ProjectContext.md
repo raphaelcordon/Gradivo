@@ -52,11 +52,13 @@ that simply reproduce EF Core functionality.
 
 - `database/schema/` contains authoritative DDL.
 - `database/content/` contains reviewed reference/curriculum content.
-- `database/apply.sh` installs the scripts in order and supports an explicit
-  **Development-only** database reset. Only the project owner executes it.
+- `database/apply.sh` installs the scripts in order on a clean database,
+  applies known additive schema upgrades to a recognized existing Gradivo
+  baseline, and supports an explicit **Development-only** database reset.
+  Only the project owner executes it.
 - **No EF Core migrations or reverse engineering/scaffolding.** Older handoff files
   describe scaffolding, but that process was retired in Iteration 10A.1.
-- `GradivoDbContext` maps **17 public-schema tables**, with a dedicated
+- `GradivoDbContext` maps **18 public-schema tables**, with a dedicated
   `IEntityTypeConfiguration<T>` per entity.
 - `GradivoIdentityDbContext` maps **7 Identity tables** in `identity`.
 - Both contexts use the configured PostgreSQL database; `Gradivo.Web` is the
@@ -72,8 +74,9 @@ that simply reproduce EF Core functionality.
 1. `database/schema/001_initial_schema.sql`
 2. `database/schema/002_identity_schema.sql`
 3. `database/schema/003_learner_identity_fk.sql`
-4. `database/content/001_german_a11_foundation.sql`
-5. `database/content/002_german_a11_questions.sql`
+4. `database/schema/004_learner_vocabulary_inventory.sql`
+5. `database/content/001_german_a11_foundation.sql`
+6. `database/content/002_german_a11_questions.sql`
 
 The project owner verified a local clean installation with **17 public tables,
 7 Identity tables, and 6 questions of each implemented type**. These counts verify
@@ -159,7 +162,7 @@ The current implementation task is tracked in [`CurrentIteration.md`](CurrentIte
 
 In particular, older documents may mention a **15-table public schema**,
 generated EF models, or an earlier project stage. These are superseded by the
-17-table SQL-first hand-maintained architecture.
+18-table SQL-first hand-maintained architecture.
 
 Useful existing references, when present in the repository, include:
 

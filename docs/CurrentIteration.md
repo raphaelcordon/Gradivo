@@ -1,9 +1,10 @@
 # Gradivo — Current Iteration
 
 **Updated:** 2026-11-15  
-**Active milestone:** Iteration **10D — Learner Assessment History and Historical Summaries**  
+**Active milestone:** Iteration **11A — Learner Vocabulary Inventory Foundation**  
 **Status:** **IN PROGRESS**  
-**Next planned work:** Complete learner-facing history and historical-summary verification.
+**Next planned work:** Establish the SQL-first personal vocabulary inventory contract,
+authenticated service and isolated PostgreSQL coverage before adding curated vocabulary content.
 
 > This is an implementation handoff, **not a command to execute work**.
 > A coding agent must follow `AGENTS.md` and receive a specific assignment from
@@ -203,6 +204,42 @@ explicit action.
 The final question shows its correctness feedback before the learner continues
 to the saved summary. That summary links to the historical result rather than
 enrolling the learner in another assessment.
+
+## 10D acceptance and 11A start
+
+The project owner manually verified the learner history, historical summary,
+final-question feedback and keyboard focus journey, then committed the completed
+work. Iteration 10D is accepted.
+
+Iteration 11A begins the vocabulary inventory foundation. It does not create a
+new quiz, a learner-facing page, a curated German vocabulary list, a mastery
+score, or a verb-conjugation engine. It establishes a separately owned
+learner-to-vocabulary-item record with these explicit states:
+
+- `NotYetKnown = 1`
+- `Learning = 2`
+- `Confident = 3`
+
+No row means that the learner has not recorded a personal state. The state is
+an editable self-assessment, not proof of mastery and not a replacement for
+exercise evidence.
+
+The authoritative additive schema script is
+`database/schema/004_learner_vocabulary_inventory.sql`. It adds the
+`learner_vocabulary_item` table with learner and vocabulary-item foreign keys,
+a unique learner/item pair, a SMALLINT status constraint and supporting
+indexes. Clean databases receive it through `database/apply.sh`; the disposable
+PostgreSQL fixture applies it before reference content. The installer recognizes
+an existing Gradivo baseline and applies this additive upgrade without resetting
+content; it refuses unknown existing databases. Codex must not perform that
+operation.
+
+The service only reads and updates records belonging to the authenticated
+learner, and only for published, non-archived vocabulary items. It deliberately
+does not return the central vocabulary catalogue; the following inventory UI
+slice will combine catalogue data with these personal states. State writes use
+an atomic database upsert, so concurrent changes to the same learner/word pair
+cannot create duplicate records.
 
 ## Acceptance gate
 

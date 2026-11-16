@@ -17,6 +17,7 @@ public sealed class VocabularyItem : PublishableBase
     public ICollection<VocabularyItemTopic> VocabularyItemTopics { get; } = new List<VocabularyItemTopic>();
     public ICollection<VocabularyItemLevel> VocabularyItemLevels { get; } = new List<VocabularyItemLevel>();
     public ICollection<QuestionVocabularyItem> QuestionVocabularyItems { get; } = new List<QuestionVocabularyItem>();
+    public ICollection<LearnerVocabularyItem> LearnerVocabularyItems { get; } = new List<LearnerVocabularyItem>();
 
     public JsonElement GetLexicalData()
     {

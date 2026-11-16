@@ -24,6 +24,6 @@ public sealed class PostgreSqlFixtureTests(PostgreSqlFixture fixture)
         var publicTableCount = Convert.ToInt64(
             await command.ExecuteScalarAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal(17, publicTableCount);
+        Assert.Equal(18, publicTableCount);
     }
 }

@@ -73,6 +73,8 @@ fi
 # Confirm that the target database is accessible.
 psql_cmd -q -t -A -c "SELECT 1;" >/dev/null
 
+existing_objects="0"
+
 if [[ "$DB_RESET" == "1" ]]; then
     echo ">> Resetting public and identity schemas..."
 
@@ -84,7 +86,15 @@ if [[ "$DB_RESET" == "1" ]]; then
         COMMIT;
     '
 else
-    # Baseline scripts are intended for a clean database.
+    existing_gradivo_baseline="$(psql_cmd -q -t -A -c "
+        SELECT CASE WHEN
+            to_regclass('public.language') IS NOT NULL
+            AND to_regclass('public.language_level') IS NOT NULL
+            AND to_regclass('public.learner') IS NOT NULL
+            AND to_regclass('public.vocabulary_item') IS NOT NULL
+        THEN 1 ELSE 0 END;
+    ")"
+
     existing_objects="$(psql_cmd -q -t -A -c "
         SELECT CASE WHEN
             EXISTS (
@@ -100,23 +110,39 @@ else
         THEN 1 ELSE 0 END;
     ")"
 
-    if [[ "$existing_objects" != "0" ]]; then
-        echo "ERROR: Database already contains Gradivo objects." >&2
-        echo "Use DB_RESET=1 explicitly to rebuild Development schemas." >&2
+    if [[ "$existing_objects" != "0" && "$existing_gradivo_baseline" != "1" ]]; then
+        echo "ERROR: Database contains objects but is not a recognized Gradivo baseline." >&2
+        echo "Refusing to apply Gradivo upgrades to an unknown database." >&2
         exit 1
     fi
 fi
 
-echo ">> Applying structural schema..."
+if [[ "$DB_RESET" == "1" || "$existing_objects" == "0" ]]; then
+    echo ">> Applying structural schema..."
 
-apply_script "schema/001_initial_schema.sql"
-apply_script "schema/002_identity_schema.sql"
-apply_script "schema/003_learner_identity_fk.sql"
+    apply_script "schema/001_initial_schema.sql"
+    apply_script "schema/002_identity_schema.sql"
+    apply_script "schema/003_learner_identity_fk.sql"
+    apply_script "schema/004_learner_vocabulary_inventory.sql"
 
-echo ">> Applying curriculum content..."
+    echo ">> Applying curriculum content..."
 
-apply_script "content/001_german_a11_foundation.sql"
-apply_script "content/002_german_a11_questions.sql"
+    apply_script "content/001_german_a11_foundation.sql"
+    apply_script "content/002_german_a11_questions.sql"
+else
+    learner_vocabulary_inventory_exists="$(psql_cmd -q -t -A -c "
+        SELECT CASE WHEN
+            to_regclass('public.learner_vocabulary_item') IS NOT NULL
+        THEN 1 ELSE 0 END;
+    ")"
+
+    if [[ "$learner_vocabulary_inventory_exists" == "0" ]]; then
+        echo ">> Applying additive schema upgrades..."
+        apply_script "schema/004_learner_vocabulary_inventory.sql"
+    else
+        echo ">> All known additive schema upgrades are already applied."
+    fi
+fi
 
 echo ">> Verifying table counts..."
 
