@@ -67,8 +67,17 @@ else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQ
             <button class="secondary-action" @onclick="RestartPersistentAssessmentAsync" disabled="@isSubmitting">Restart assessment</button>
             <button class="secondary-action" @onclick="AbandonPersistentAssessmentAsync" disabled="@isSubmitting">Give up assessment</button>
         </div>
-        <p class="text-sm font-medium text-zinc-600">@(persistentQuestion.GrammarTopics.FirstOrDefault() ?? "German A1.1")</p>
-        <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@persistentQuestion.Prompt</h1>
+        <p class="mt-8 border-t border-[#ded8ce] pt-5 text-sm font-semibold text-zinc-700">@(persistentQuestion.GrammarTopics.FirstOrDefault() ?? "German A1.1")</p>
+        @if (persistentQuestion.Kind == QuestionKind.FillBlank)
+        {
+            <p class="mt-3 text-sm font-medium text-muted">@GetFillBlankInstruction(persistentQuestion.Prompt)</p>
+            <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@GetFillBlankSentence(persistentQuestion.Prompt)</h1>
+            <p class="mt-3 text-sm text-muted">The underscores mark a missing part; they do not indicate the answer length.</p>
+        }
+        else
+        {
+            <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@persistentQuestion.Prompt</h1>
+        }
 
         @if (GetPersistentResponse(persistentQuestion.Id) is { } response)
         {
@@ -112,8 +121,17 @@ else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } gues
 {
     <section class="max-w-2xl">
         <QuestionProgress Current="@(GuestAssessment.CurrentIndex + 1)" Total="@GuestAssessment.Questions.Count" />
-        <p class="text-sm font-medium text-zinc-600">@(guestQuestion.GrammarTopic ?? "German A1.1")</p>
-        <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@guestQuestion.Prompt</h1>
+        <p class="mt-6 text-sm font-semibold text-zinc-700">@(guestQuestion.GrammarTopic ?? "German A1.1")</p>
+        @if (guestQuestion.Kind == QuestionKind.FillBlank)
+        {
+            <p class="mt-3 text-sm font-medium text-muted">@GetFillBlankInstruction(guestQuestion.Prompt)</p>
+            <h1 class="mt-2 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@GetFillBlankSentence(guestQuestion.Prompt)</h1>
+            <p class="mt-3 text-sm text-muted">The underscores mark a missing part; they do not indicate the answer length.</p>
+        }
+        else
+        {
+            <h1 class="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl">@guestQuestion.Prompt</h1>
+        }
 
         @if (GuestAssessment.CurrentResponse is { } response)
         {
@@ -395,6 +413,18 @@ else
               && GetPersistentResponse(persistentQuestion.Id) is null
             : GuestAssessment.CurrentQuestion is { Kind: QuestionKind.FillBlank }
               && GuestAssessment.CurrentResponse is null;
+
+    private static string GetFillBlankInstruction(string prompt)
+    {
+        var separatorIndex = prompt.IndexOf(": ", StringComparison.Ordinal);
+        return separatorIndex > 0 ? prompt[..separatorIndex] : "Complete the sentence.";
+    }
+
+    private static string GetFillBlankSentence(string prompt)
+    {
+        var separatorIndex = prompt.IndexOf(": ", StringComparison.Ordinal);
+        return separatorIndex > 0 ? prompt[(separatorIndex + 2)..] : prompt;
+    }
 
     private sealed record PersistentAssessmentResponse(bool IsCorrect, string? Explanation);
 }

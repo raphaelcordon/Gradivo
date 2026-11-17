@@ -19,9 +19,22 @@ public sealed class GuestAssessmentSession(IAssessmentQuestionService questionSe
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
-        _questions = (await questionService.GetGermanA11QuestionsAsync(cancellationToken))
+        var availableQuestions = await questionService.GetGermanA11QuestionsAsync(cancellationToken);
+        var questionCount = Math.Min(AssessmentQuestionSelection.QuestionsPerAssessment, availableQuestions.Count);
+        var coverageQuestions = availableQuestions
+            .Where(question => !string.IsNullOrWhiteSpace(question.GrammarTopic))
+            .GroupBy(question => question.GrammarTopic, StringComparer.Ordinal)
+            .Select(group => group.OrderBy(_ => Random.Shared.Next()).First())
             .OrderBy(_ => Random.Shared.Next())
-            .Take(AssessmentQuestionSelection.QuestionsPerAssessment)
+            .Take(questionCount)
+            .ToList();
+
+        _questions = coverageQuestions
+            .Concat(availableQuestions
+                .Except(coverageQuestions)
+                .OrderBy(_ => Random.Shared.Next())
+                .Take(questionCount - coverageQuestions.Count))
+            .OrderBy(_ => Random.Shared.Next())
             .ToList();
         _responses.Clear();
         CurrentIndex = 0;

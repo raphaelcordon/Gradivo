@@ -65,9 +65,28 @@ internal sealed class PersistentAssessmentService(
             throw new InvalidOperationException("No eligible questions are available for this language level.");
         }
 
-        var selectedQuestions = questions
+        var questionCount = Math.Min(AssessmentQuestionSelection.QuestionsPerAssessment, questions.Count);
+        var coverageQuestions = questions
+            .SelectMany(question => question.QuestionGrammarTopics.Select(topic => new
+            {
+                TopicId = topic.GrammarTopicId,
+                Question = question
+            }))
+            .GroupBy(item => item.TopicId)
+            .Select(group => group
+                .OrderBy(_ => Random.Shared.Next())
+                .First()
+                .Question)
             .OrderBy(_ => Random.Shared.Next())
-            .Take(AssessmentQuestionSelection.QuestionsPerAssessment)
+            .Take(questionCount)
+            .ToList();
+
+        var selectedQuestions = coverageQuestions
+            .Concat(questions
+                .Except(coverageQuestions)
+                .OrderBy(_ => Random.Shared.Next())
+                .Take(questionCount - coverageQuestions.Count))
+            .OrderBy(_ => Random.Shared.Next())
             .ToList();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
