@@ -1,3 +1,5 @@
+@using Gradivo.Application.Assessments
+
 <section class="mt-8 border-l-4 p-6 @(IsCorrect ? "border-[#067647] bg-[#f0fdf4]" : "border-[#b42318] bg-[#fff5f4]")" role="status">
     <h2 class="text-lg font-semibold">@(IsCorrect ? "✓ Correct" : "Not quite")</h2>
 
@@ -6,7 +8,26 @@
         <p class="mt-3 text-zinc-700">@Explanation</p>
     }
 
-    <button class="primary-action mt-6" @ref="continueButton" @onclick="Next">Continue</button>
+    @if (VocabularyItem is { } vocabularyItem)
+    {
+        <p class="mt-5 text-sm text-zinc-700"><span class="font-semibold">Vocabulary focus:</span> @vocabularyItem.Lemma</p>
+
+        @if (ToggleVocabularyPriority.HasDelegate)
+        {
+            <button class="secondary-action mt-3 text-sm" type="button" @onclick="ToggleVocabularyPriority">
+                @(IsVocabularyPriority ? "Remove from practice" : "Add to practice")
+            </button>
+        }
+    }
+
+    @if (ShowProgressPrompt)
+    {
+        <p class="mt-4 text-sm text-zinc-700">Create an account to keep track of the vocabulary you practise. <a class="text-action" href="/register">Create account</a>.</p>
+    }
+
+    <div class="mt-6 flex items-center gap-3">
+        <button class="primary-action" @ref="continueButton" @onclick="Next">Continue</button>
+    </div>
 </section>
 
 @code {
@@ -15,6 +36,18 @@
 
     [Parameter]
     public string? Explanation { get; set; }
+
+    [Parameter]
+    public AssessmentVocabularyItemDto? VocabularyItem { get; set; }
+
+    [Parameter]
+    public bool ShowProgressPrompt { get; set; }
+
+    [Parameter]
+    public bool IsVocabularyPriority { get; set; }
+
+    [Parameter]
+    public EventCallback ToggleVocabularyPriority { get; set; }
 
     [Parameter]
     public EventCallback Next { get; set; }

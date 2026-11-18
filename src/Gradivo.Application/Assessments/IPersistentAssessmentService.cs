@@ -13,7 +13,8 @@ public interface IPersistentAssessmentService
 }
 
 public sealed record PersistentAssessmentSessionDto(Guid Id, Guid LanguageLevelId, AssessmentSessionStatus Status, DateTimeOffset StartedAtUtc, DateTimeOffset? CompletedAtUtc, int TotalQuestionCount, int AnsweredQuestionCount, IReadOnlyList<PersistentAssessmentQuestionDto> Questions);
-public sealed record PersistentAssessmentQuestionDto(Guid Id, int Sequence, QuestionKind Kind, string Prompt, IReadOnlyList<AssessmentQuestionOptionDto> Options, bool IsAnswered, bool? IsCorrect, decimal? Score, string? Explanation, IReadOnlyList<string> GrammarTopics);
+public sealed record PersistentAssessmentQuestionDto(Guid Id, int Sequence, QuestionKind Kind, string Prompt, IReadOnlyList<AssessmentQuestionOptionDto> Options, bool IsAnswered, bool? IsCorrect, decimal? Score, string? Explanation, IReadOnlyList<string> GrammarTopics, IReadOnlyList<AssessmentVocabularyItemDto>? VocabularyItems = null, string? CorrectAnswer = null);
+public sealed record AssessmentVocabularyItemDto(Guid Id, string Lemma, string Translation);
 public sealed record PersistentAssessmentSubmissionDto(Guid AssignedQuestionId, bool AcceptedNow, bool IsCorrect, decimal Score, string? Explanation, AssessmentSessionStatus SessionStatus, bool IsCompleted);
 public sealed class PersistentAssessmentNotFoundException() : InvalidOperationException("The requested assessment is unavailable.");
 public sealed class PersistentAssessmentTerminalException() : InvalidOperationException("This assessment no longer accepts new answers.");

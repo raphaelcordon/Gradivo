@@ -1,9 +1,11 @@
 @page "/check"
 @rendermode InteractiveServer
+@using Gradivo.Application.Vocabulary
 @using Gradivo.Web.Assessment
 @using Microsoft.AspNetCore.Components.Authorization
 @inject GuestAssessmentSession GuestAssessment
 @inject IPersistentAssessmentService PersistentAssessment
+@inject ILearnerVocabularyInventoryService VocabularyInventory
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
 @if (isLoading)
@@ -62,7 +64,7 @@ else if (usePersistentAssessment && persistentSession is null)
 else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQuestion)
 {
     <section class="max-w-2xl">
-        <QuestionProgress Current="@(persistentSession!.AnsweredQuestionCount + 1)" Total="@persistentSession.TotalQuestionCount" />
+        <QuestionProgress Current="@(persistentSession!.AnsweredQuestionCount + (GetPersistentResponse(persistentQuestion.Id) is null ? 1 : 0))" Completed="@persistentSession.AnsweredQuestionCount" Total="@persistentSession.TotalQuestionCount" />
         <div class="mt-6 flex flex-wrap gap-3">
             <button class="secondary-action" @onclick="RestartPersistentAssessmentAsync" disabled="@isSubmitting">Restart assessment</button>
             <button class="secondary-action" @onclick="AbandonPersistentAssessmentAsync" disabled="@isSubmitting">Give up assessment</button>
@@ -81,7 +83,7 @@ else if (usePersistentAssessment && CurrentPersistentQuestion is { } persistentQ
 
         @if (GetPersistentResponse(persistentQuestion.Id) is { } response)
         {
-            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@response.Explanation" Next="MoveNext" />
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@response.Explanation" VocabularyItem="@response.VocabularyItem" IsVocabularyPriority="@response.IsVocabularyPriority" ToggleVocabularyPriority="() => ToggleVocabularyPriorityAsync(persistentQuestion.Id, response)" Next="MoveNext" />
         }
         else
         {
@@ -120,7 +122,7 @@ else if (!usePersistentAssessment && GuestAssessment.IsComplete)
 else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } guestQuestion)
 {
     <section class="max-w-2xl">
-        <QuestionProgress Current="@(GuestAssessment.CurrentIndex + 1)" Total="@GuestAssessment.Questions.Count" />
+        <QuestionProgress Current="@(GuestAssessment.CurrentIndex + 1)" Completed="@(GuestAssessment.CurrentIndex + (GuestAssessment.CurrentResponse is null ? 0 : 1))" Total="@GuestAssessment.Questions.Count" />
         <p class="mt-6 text-sm font-semibold text-zinc-700">@(guestQuestion.GrammarTopic ?? "German A1.1")</p>
         @if (guestQuestion.Kind == QuestionKind.FillBlank)
         {
@@ -135,7 +137,7 @@ else if (!usePersistentAssessment && GuestAssessment.CurrentQuestion is { } gues
 
         @if (GuestAssessment.CurrentResponse is { } response)
         {
-            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@guestQuestion.Explanation" Next="MoveNext" />
+            <AssessmentFeedback IsCorrect="response.IsCorrect" Explanation="@guestQuestion.Explanation" VocabularyItem="@guestQuestion.VocabularyItem" ShowProgressPrompt="true" Next="MoveNext" />
         }
         else
         {
@@ -255,9 +257,16 @@ else
                 question.Id,
                 CreateResponse(question.Kind));
 
+            var vocabularyItem = question.VocabularyItems?.FirstOrDefault();
+            var vocabularyState = vocabularyItem is null
+                ? null
+                : (await VocabularyInventory.GetStatesAsync([vocabularyItem.Id])).SingleOrDefault();
+
             _persistentResponses[question.Id] = new PersistentAssessmentResponse(
                 submission.IsCorrect,
-                submission.Explanation);
+                submission.Explanation,
+                vocabularyItem,
+                vocabularyState?.IsPracticePriority ?? false);
 
             persistentSession = await PersistentAssessment.GetSessionAsync(persistentSession.Id)
                 ?? throw new PersistentAssessmentNotFoundException();
@@ -407,6 +416,19 @@ else
     private PersistentAssessmentResponse? GetPersistentResponse(Guid questionId) =>
         _persistentResponses.GetValueOrDefault(questionId);
 
+    private async Task ToggleVocabularyPriorityAsync(Guid questionId, PersistentAssessmentResponse response)
+    {
+        if (response.VocabularyItem is not { } vocabularyItem)
+        {
+            return;
+        }
+
+        var state = await VocabularyInventory.SetPracticePriorityAsync(
+            vocabularyItem.Id,
+            !response.IsVocabularyPriority);
+        _persistentResponses[questionId] = response with { IsVocabularyPriority = state.IsPracticePriority };
+    }
+
     private bool IsWrittenQuestionVisible =>
         usePersistentAssessment
             ? CurrentPersistentQuestion is { Kind: QuestionKind.FillBlank } persistentQuestion
@@ -426,5 +448,9 @@ else
         return separatorIndex > 0 ? prompt[(separatorIndex + 2)..] : prompt;
     }
 
-    private sealed record PersistentAssessmentResponse(bool IsCorrect, string? Explanation);
+    private sealed record PersistentAssessmentResponse(
+        bool IsCorrect,
+        string? Explanation,
+        AssessmentVocabularyItemDto? VocabularyItem,
+        bool IsVocabularyPriority);
 }

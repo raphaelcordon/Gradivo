@@ -22,4 +22,5 @@ public sealed record VocabularyCatalogueItemDto(
     string? Translation,
     IReadOnlyList<string> Topics,
     LearnerVocabularyStatus? PersonalStatus,
-    DateTimeOffset? SelfAssessedAtUtc);
+    DateTimeOffset? SelfAssessedAtUtc,
+    bool IsPracticePriority = false);

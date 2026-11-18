@@ -5,6 +5,7 @@ CREATE TABLE learner_vocabulary_item (
     learner_id UUID NOT NULL,
     vocabulary_item_id UUID NOT NULL,
     self_assessment_status SMALLINT NOT NULL,
+    is_practice_priority BOOLEAN NOT NULL DEFAULT FALSE,
     self_assessed_at_utc TIMESTAMPTZ NOT NULL,
     created_at_utc TIMESTAMPTZ NOT NULL,
     updated_at_utc TIMESTAMPTZ NULL,
@@ -20,6 +21,9 @@ CREATE TABLE learner_vocabulary_item (
 
 CREATE INDEX idx_learner_vocabulary_item_learner_status
     ON learner_vocabulary_item(learner_id, self_assessment_status);
+
+CREATE INDEX idx_learner_vocabulary_item_learner_practice_priority
+    ON learner_vocabulary_item(learner_id, is_practice_priority);
 
 CREATE INDEX idx_learner_vocabulary_item_vocabulary_item
     ON learner_vocabulary_item(vocabulary_item_id);

@@ -65,7 +65,8 @@ internal sealed class VocabularyCatalogueService(
                     .Select(state => new
                     {
                         state.SelfAssessmentStatus,
-                        state.SelfAssessedAtUtc
+                        state.SelfAssessedAtUtc,
+                        state.IsPracticePriority
                     })
                     .SingleOrDefault()
             })
@@ -82,7 +83,8 @@ internal sealed class VocabularyCatalogueService(
                     item.Translation,
                     item.Topics,
                     item.PersonalState?.SelfAssessmentStatus,
-                    item.PersonalState?.SelfAssessedAtUtc))
+                    item.PersonalState?.SelfAssessedAtUtc,
+                    item.PersonalState?.IsPracticePriority ?? false))
                 .ToList());
     }
 }

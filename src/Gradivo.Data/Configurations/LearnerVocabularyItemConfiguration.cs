@@ -28,6 +28,9 @@ public sealed class LearnerVocabularyItemConfiguration : IEntityTypeConfiguratio
             .HasColumnType("smallint")
             .HasConversion<short>();
 
+        builder.Property(item => item.IsPracticePriority)
+            .HasColumnName("is_practice_priority");
+
         builder.Property(item => item.SelfAssessedAtUtc)
             .HasColumnName("self_assessed_at_utc");
 
@@ -55,6 +58,9 @@ public sealed class LearnerVocabularyItemConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(item => new { item.LearnerId, item.SelfAssessmentStatus })
             .HasDatabaseName("idx_learner_vocabulary_item_learner_status");
+
+        builder.HasIndex(item => new { item.LearnerId, item.IsPracticePriority })
+            .HasDatabaseName("idx_learner_vocabulary_item_learner_practice_priority");
 
         builder.HasIndex(item => item.VocabularyItemId)
             .HasDatabaseName("idx_learner_vocabulary_item_vocabulary_item");

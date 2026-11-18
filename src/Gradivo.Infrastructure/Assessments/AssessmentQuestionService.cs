@@ -42,6 +42,17 @@ internal sealed class AssessmentQuestionService(
                         assignment.GrammarTopic.ArchivedAtUtc == null)
                     .OrderBy(assignment => assignment.GrammarTopic.SortOrder)
                     .Select(assignment => assignment.GrammarTopic.Name)
+                    .FirstOrDefault(),
+                VocabularyItem = question.QuestionVocabularyItems
+                    .Where(assignment =>
+                        assignment.VocabularyItem.IsPublished &&
+                        assignment.VocabularyItem.ArchivedAtUtc == null)
+                    .OrderByDescending(assignment => assignment.Weight)
+                    .ThenBy(assignment => assignment.VocabularyItem.Lemma)
+                    .Select(assignment => new AssessmentVocabularyItemDto(
+                        assignment.VocabularyItemId,
+                        assignment.VocabularyItem.Lemma,
+                        assignment.VocabularyItem.Translation))
                     .FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
@@ -52,7 +63,8 @@ internal sealed class AssessmentQuestionService(
                 question.Prompt,
                 question.Explanation,
                 question.GrammarTopic,
-                question.Configuration))
+                question.Configuration,
+                question.VocabularyItem))
             .ToList();
     }
 
@@ -95,7 +107,8 @@ internal sealed class AssessmentQuestionService(
         string prompt,
         string? explanation,
         string? grammarTopic,
-        string configurationJson)
+        string configurationJson,
+        AssessmentVocabularyItemDto? vocabularyItem)
     {
         var configuration = System.Text.Json.JsonSerializer.Deserialize<QuestionConfiguration>(
             configurationJson,
@@ -112,14 +125,16 @@ internal sealed class AssessmentQuestionService(
                 grammarTopic,
                 configuration.Options?
                     .Select(option => new AssessmentQuestionOptionDto(option.Id, option.Text))
-                    .ToList() ?? []),
+                    .ToList() ?? [],
+                vocabularyItem),
             QuestionType.FillBlank => new AssessmentQuestionDto(
                 id,
                 QuestionKind.FillBlank,
                 prompt,
                 explanation,
                 grammarTopic,
-                []),
+                [],
+                vocabularyItem),
             _ => throw new NotSupportedException("This assessment contains an unsupported question type.")
         };
     }

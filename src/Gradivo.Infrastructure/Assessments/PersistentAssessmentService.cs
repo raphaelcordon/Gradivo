@@ -56,6 +56,8 @@ internal sealed class PersistentAssessmentService(
                 && question.QuestionLevels.Any(link => link.LanguageLevelId == languageLevelId))
             .Include(question => question.QuestionGrammarTopics)
             .ThenInclude(link => link.GrammarTopic)
+            .Include(question => question.QuestionVocabularyItems)
+            .ThenInclude(link => link.VocabularyItem)
             .OrderBy(question => question.SortOrder)
             .ThenBy(question => question.Id)
             .ToListAsync(cancellationToken);
@@ -112,6 +114,16 @@ internal sealed class PersistentAssessmentService(
                     topic.Weight))
                 .ToList();
 
+            var vocabularyItems = question.QuestionVocabularyItems
+                .OrderByDescending(item => item.Weight)
+                .ThenBy(item => item.VocabularyItem.Lemma)
+                .Select(item => new AssessmentSnapshotVocabularyItem(
+                    item.VocabularyItemId,
+                    item.VocabularyItem.Lemma,
+                    item.VocabularyItem.Translation,
+                    item.Weight))
+                .ToList();
+
             var snapshot = new AssessmentQuestionSnapshot(
                 AssessmentQuestionSnapshotSerializer.CurrentSchemaVersion,
                 question.QuestionType,
@@ -119,7 +131,8 @@ internal sealed class PersistentAssessmentService(
                 question.GetQuestionConfiguration(),
                 question.Explanation,
                 question.Id,
-                topics);
+                topics,
+                vocabularyItems);
 
             session.AssessmentSessionQuestions.Add(new AssessmentSessionQuestion
             {
@@ -452,7 +465,12 @@ internal sealed class PersistentAssessmentService(
                     attempt?.IsCorrect,
                     attempt?.Score,
                     attempt is null ? null : snapshot.Explanation,
-                    snapshot.GrammarTopics.Select(topic => topic.Name).ToList());
+                    snapshot.GrammarTopics.Select(topic => topic.Name).ToList(),
+                    snapshot.VocabularyItems?
+                        .OrderByDescending(item => item.Weight)
+                        .Select(item => new AssessmentVocabularyItemDto(item.Id, item.Lemma, item.Translation))
+                        .ToList(),
+                    GetCorrectAnswer(snapshot));
             })
             .ToList();
 
@@ -466,4 +484,15 @@ internal sealed class PersistentAssessmentService(
             questions.Count(question => question.IsAnswered),
             questions);
     }
+
+    private static string? GetCorrectAnswer(AssessmentQuestionSnapshot snapshot) =>
+        snapshot.QuestionType switch
+        {
+            QuestionType.MultipleChoice => snapshot.Configuration.Options?
+                .SingleOrDefault(option => option.Id == snapshot.Configuration.CorrectOptionId)?.Text,
+            QuestionType.FillBlank => snapshot.Configuration.AcceptedAnswers is { Count: > 0 } answers
+                ? string.Join(" / ", answers)
+                : null,
+            _ => null
+        };
 }

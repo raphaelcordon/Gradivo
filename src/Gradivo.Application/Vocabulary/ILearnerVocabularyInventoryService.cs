@@ -12,9 +12,15 @@ public interface ILearnerVocabularyInventoryService
         Guid vocabularyItemId,
         LearnerVocabularyStatus status,
         CancellationToken cancellationToken = default);
+
+    Task<LearnerVocabularyStateDto> SetPracticePriorityAsync(
+        Guid vocabularyItemId,
+        bool isPracticePriority,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record LearnerVocabularyStateDto(
     Guid VocabularyItemId,
     LearnerVocabularyStatus Status,
-    DateTimeOffset SelfAssessedAtUtc);
+    DateTimeOffset SelfAssessedAtUtc,
+    bool IsPracticePriority = false);

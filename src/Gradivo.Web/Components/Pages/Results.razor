@@ -30,9 +30,13 @@ else if (isAuthenticated && selectedSession is { } session)
         <ol class="mt-4 space-y-3">
             @foreach (var question in session.Questions)
             {
-                <li class="rounded-lg border border-zinc-200 p-4">
+                <li class="rounded-lg border p-4 @GetResultCardClass(question)">
                     <p class="font-medium">@question.Prompt</p>
-                    <p class="mt-2 text-sm text-zinc-600">@(question.IsAnswered ? (question.IsCorrect == true ? "Correct" : "Incorrect") : "Not answered")</p>
+                    <p class="mt-3 text-sm font-semibold @GetResultStatusClass(question)">@GetResultStatus(question)</p>
+                    @if (!string.IsNullOrWhiteSpace(question.CorrectAnswer))
+                    {
+                        <p class="mt-2 text-sm text-zinc-700"><span class="font-semibold">Correct answer:</span> @question.CorrectAnswer</p>
+                    }
                 </li>
             }
         </ol>
@@ -115,4 +119,18 @@ else
         AssessmentSessionStatus.Abandoned => "Abandoned",
         _ => status.ToString()
     };
+
+    private static string GetResultStatus(PersistentAssessmentQuestionDto question) => question.IsAnswered
+        ? question.IsCorrect == true ? "✓ Correct" : "✕ Incorrect"
+        : "Not answered";
+
+    private static string GetResultCardClass(PersistentAssessmentQuestionDto question) => question.IsAnswered
+        ? question.IsCorrect == true
+            ? "border-[#067647] bg-[#f0fdf4]"
+            : "border-[#b42318] bg-[#fff5f4]"
+        : "border-zinc-200 bg-white";
+
+    private static string GetResultStatusClass(PersistentAssessmentQuestionDto question) => question.IsAnswered
+        ? question.IsCorrect == true ? "text-[#067647]" : "text-[#b42318]"
+        : "text-zinc-600";
 }

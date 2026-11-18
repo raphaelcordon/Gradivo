@@ -13,7 +13,7 @@
     <a class="text-action text-sm" href="/vocabulary">Back to vocabulary</a>
     <p class="mt-8 text-sm font-semibold text-zinc-600">German A1.1 vocabulary</p>
     <h1 class="mt-2 text-4xl font-semibold">Practice words</h1>
-    <p class="mt-4 text-zinc-700">This short review prioritises words you are still learning. Your answer is private; only the choice you make after revealing the answer updates your inventory.</p>
+    <p class="mt-4 text-zinc-700">This short review prioritises words you flag for practice, then words you are still learning. Your answer is private; only the choice you make after revealing the answer updates your inventory.</p>
 
     @if (_reviewItems is null)
     {
@@ -79,8 +79,9 @@
     {
         var catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
         _reviewItems = catalogue?.Items
-            .Where(item => item.PersonalStatus != LearnerVocabularyStatus.Confident)
-            .OrderBy(item => item.PersonalStatus == LearnerVocabularyStatus.Learning ? 0 : 1)
+            .Where(item => item.IsPracticePriority || item.PersonalStatus != LearnerVocabularyStatus.Confident)
+            .OrderByDescending(item => item.IsPracticePriority)
+            .ThenBy(item => item.PersonalStatus == LearnerVocabularyStatus.Learning ? 0 : 1)
             .ThenBy(_ => Random.Shared.Next())
             .Take(10)
             .ToList() ?? [];

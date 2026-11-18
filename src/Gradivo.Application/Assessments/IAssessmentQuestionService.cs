@@ -19,7 +19,8 @@ public sealed record AssessmentQuestionDto(
     string Prompt,
     string? Explanation,
     string? GrammarTopic,
-    IReadOnlyList<AssessmentQuestionOptionDto> Options);
+    IReadOnlyList<AssessmentQuestionOptionDto> Options,
+    AssessmentVocabularyItemDto? VocabularyItem = null);
 
 public sealed record AssessmentQuestionOptionDto(Guid Id, string Text);
 

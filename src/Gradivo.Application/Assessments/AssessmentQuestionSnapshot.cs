@@ -4,8 +4,9 @@ using Gradivo.Domain.Questions;
 
 namespace Gradivo.Application.Assessments;
 
-public sealed record AssessmentQuestionSnapshot(int SchemaVersion, QuestionType QuestionType, string Prompt, QuestionConfiguration Configuration, string? Explanation, Guid SourceQuestionId, IReadOnlyList<AssessmentSnapshotGrammarTopic> GrammarTopics);
+public sealed record AssessmentQuestionSnapshot(int SchemaVersion, QuestionType QuestionType, string Prompt, QuestionConfiguration Configuration, string? Explanation, Guid SourceQuestionId, IReadOnlyList<AssessmentSnapshotGrammarTopic> GrammarTopics, IReadOnlyList<AssessmentSnapshotVocabularyItem>? VocabularyItems = null);
 public sealed record AssessmentSnapshotGrammarTopic(Guid Id, string Code, string Name, decimal Weight);
+public sealed record AssessmentSnapshotVocabularyItem(Guid Id, string Lemma, string Translation, decimal Weight);
 
 public static class AssessmentQuestionSnapshotSerializer
 {

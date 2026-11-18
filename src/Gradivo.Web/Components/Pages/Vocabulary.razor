@@ -22,7 +22,7 @@
     else
     {
         <div class="mt-8">
-            <input class="input-control max-w-xl" @bind="_searchTerm" placeholder="Search German words" />
+            <input class="input-control max-w-xl" @bind="_searchTerm" @bind:event="oninput" placeholder="Search German words" />
         </div>
 
         <section class="mt-6" aria-labelledby="topic-filter-heading">
@@ -72,6 +72,9 @@
                             <option value="Confident">Confident</option>
                         </select>
                     </div>
+                    <button class="secondary-action mt-3 text-sm" type="button" @onclick="() => SetPracticePriorityAsync(item, !item.IsPracticePriority)">
+                        @(item.IsPracticePriority ? "Remove from practice" : "Add to practice")
+                    </button>
                 </article>
             }
         </div>
@@ -180,6 +183,12 @@
         }
 
         await VocabularyInventory.SetStateAsync(item.Id, status);
+        _catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+    }
+
+    private async Task SetPracticePriorityAsync(VocabularyCatalogueItemDto item, bool isPracticePriority)
+    {
+        await VocabularyInventory.SetPracticePriorityAsync(item.Id, isPracticePriority);
         _catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
     }
 }
