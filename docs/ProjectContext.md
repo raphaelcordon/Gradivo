@@ -77,6 +77,7 @@ that simply reproduce EF Core functionality.
 4. `database/schema/004_learner_vocabulary_inventory.sql`
 5. `database/content/001_german_a11_foundation.sql`
 6. `database/content/002_german_a11_questions.sql`
+7. `database/content/003_german_a11_vocabulary.sql`
 
 The project owner verified a local clean installation with **17 public tables,
 7 Identity tables, and 6 questions of each implemented type**. These counts verify

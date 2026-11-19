@@ -24,7 +24,9 @@ public sealed class GuestAssessmentSession(IAssessmentQuestionService questionSe
         var coverageQuestions = availableQuestions
             .Where(question => !string.IsNullOrWhiteSpace(question.GrammarTopic))
             .GroupBy(question => question.GrammarTopic, StringComparer.Ordinal)
-            .Select(group => group.OrderBy(_ => Random.Shared.Next()).First())
+            .SelectMany(group => group
+                .OrderBy(_ => Random.Shared.Next())
+                .Take(AssessmentQuestionSelection.QuestionsPerGrammarTopic))
             .OrderBy(_ => Random.Shared.Next())
             .Take(questionCount)
             .ToList();

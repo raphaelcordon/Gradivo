@@ -16,7 +16,7 @@ namespace Gradivo.Infrastructure.IntegrationTests;
 public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFixture databaseFixture)
 {
     [Fact]
-    public async Task StartOrGetActiveAsync_returns_one_persisted_session_with_all_eligible_assignments()
+    public async Task StartOrGetActiveAsync_returns_one_persisted_session_with_balanced_topic_coverage()
     {
         var connectionString = await databaseFixture.CreateDatabaseAsync();
         var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
@@ -28,8 +28,18 @@ public sealed class PersistentAssessmentPostgreSqlIntegrationTests(PostgreSqlFix
         var second = await service.StartOrGetActiveAsync(languageLevelId, TestContext.Current.CancellationToken);
 
         Assert.Equal(first.Id, second.Id);
-        Assert.NotEmpty(first.Questions);
+        Assert.Equal(AssessmentQuestionSelection.QuestionsPerAssessment, first.Questions.Count);
         Assert.Equal(first.Questions.Count, second.Questions.Count);
+
+        var questionCountByTopic = first.Questions
+            .SelectMany(question => question.GrammarTopics)
+            .GroupBy(topic => topic, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
+        Assert.Equal(9, questionCountByTopic.Count);
+        Assert.All(
+            questionCountByTopic.Values,
+            questionCount => Assert.Equal(AssessmentQuestionSelection.QuestionsPerGrammarTopic, questionCount));
 
         await using var scope = provider.CreateAsyncScope();
         var storedCount = await scope.ServiceProvider.GetRequiredService<GradivoDbContext>()

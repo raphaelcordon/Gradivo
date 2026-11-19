@@ -149,3 +149,50 @@ BEGIN
 END $$;
 
 COMMIT;
+
+-- Evidence-foundation expansion. These additional records remain part of the
+-- existing German A1.1 question bank; no separate content script is created.
+BEGIN;
+
+CREATE TEMP TABLE evidence_question_seed (
+    id uuid PRIMARY KEY,
+    prompt text NOT NULL,
+    explanation text NOT NULL,
+    question_type smallint NOT NULL,
+    configuration jsonb NOT NULL,
+    sort_order integer NOT NULL,
+    grammar_topic_id uuid NOT NULL
+) ON COMMIT DROP;
+
+INSERT INTO evidence_question_seed
+    (id, prompt, explanation, question_type, configuration, sort_order, grammar_topic_id)
+VALUES
+    ('019c6c00-0003-7000-8000-000000000101', '___ sind meine Eltern.', 'Personal pronouns: sie refers to more than one person.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"Sie"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"Er"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"Ihr"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000001","AcceptedAnswers":null,"CaseSensitive":false}', 370, '019a6c00-0001-7000-8000-000000000101'),
+    ('019c6c00-0003-7000-8000-000000000102', 'Complete with the correct personal pronoun: Paul und du, ___ seid heute hier.', 'Personal pronouns: ihr addresses more than one person informally.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["Ihr","ihr"],"CaseSensitive":false}', 380, '019a6c00-0001-7000-8000-000000000101'),
+    ('019c6c00-0003-7000-8000-000000000103', 'Er ___ jeden Tag.', 'Regular present tense: with er, arbeiten takes the ending -et.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"arbeite"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"arbeitest"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"arbeitet"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000003","AcceptedAnswers":null,"CaseSensitive":false}', 390, '019a6c00-0001-7000-8000-000000000102'),
+    ('019c6c00-0003-7000-8000-000000000104', 'Complete with the present-tense form of hören: Du ___ gern Musik.', 'Regular present tense: with du, hören takes the ending -st.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["hörst"],"CaseSensitive":false}', 400, '019a6c00-0001-7000-8000-000000000102'),
+    ('019c6c00-0003-7000-8000-000000000105', 'Ihr ___ heute zu Hause.', 'sein in the present tense: ihr seid.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"seid"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"sind"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"bist"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000001","AcceptedAnswers":null,"CaseSensitive":false}', 410, '019a6c00-0001-7000-8000-000000000103'),
+    ('019c6c00-0003-7000-8000-000000000106', 'Complete with the present-tense form of sein: Maria ___ Lehrerin.', 'sein in the present tense: Maria ist Lehrerin.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["ist"],"CaseSensitive":false}', 420, '019a6c00-0001-7000-8000-000000000103'),
+    ('019c6c00-0003-7000-8000-000000000107', 'Wir ___ zwei Kinder.', 'haben in the present tense: wir haben.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"habe"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"habt"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"haben"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000003","AcceptedAnswers":null,"CaseSensitive":false}', 430, '019a6c00-0001-7000-8000-000000000104'),
+    ('019c6c00-0003-7000-8000-000000000108', 'Complete with the present-tense form of haben: Du ___ heute Zeit.', 'haben in the present tense: du hast.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["hast"],"CaseSensitive":false}', 440, '019a6c00-0001-7000-8000-000000000104'),
+    ('019c6c00-0003-7000-8000-000000000109', 'Choose the correct sentence.', 'Declarative word order: the finite verb is in second position.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"Am Abend Anna liest ein Buch."},{"Id":"00000000-0000-0000-0000-000000000002","Text":"Am Abend liest Anna ein Buch."},{"Id":"00000000-0000-0000-0000-000000000003","Text":"Am Abend ein Buch Anna liest."}],"CorrectOptionId":"00000000-0000-0000-0000-000000000002","AcceptedAnswers":null,"CaseSensitive":false}', 450, '019a6c00-0001-7000-8000-000000000105'),
+    ('019c6c00-0003-7000-8000-000000000110', 'Complete the statement: Heute ___ ich Deutsch.', 'Declarative word order: after Heute, the finite verb comes second.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["lerne"],"CaseSensitive":false}', 460, '019a6c00-0001-7000-8000-000000000105'),
+    ('019c6c00-0003-7000-8000-000000000111', '___ lernst du Deutsch?', 'Basic questions: Warum asks for a reason.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"Warum"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"Wann"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"Wer"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000001","AcceptedAnswers":null,"CaseSensitive":false}', 470, '019a6c00-0001-7000-8000-000000000106'),
+    ('019c6c00-0003-7000-8000-000000000112', 'Complete with the question word for a person: ___ ist das?', 'Basic questions: Wer asks about a person.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["Wer","wer"],"CaseSensitive":false}', 480, '019a6c00-0001-7000-8000-000000000106'),
+    ('019c6c00-0003-7000-8000-000000000113', '___ Auto ist neu.', 'Noun gender and articles: Auto is neuter, so use das.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"Der"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"Die"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"Das"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000003","AcceptedAnswers":null,"CaseSensitive":false}', 490, '019a6c00-0001-7000-8000-000000000107'),
+    ('019c6c00-0003-7000-8000-000000000114', 'Complete with the correct indefinite article: Das ist ___ Bahnhof.', 'Noun gender and articles: Bahnhof is masculine, so use ein.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["ein"],"CaseSensitive":false}', 500, '019a6c00-0001-7000-8000-000000000107'),
+    ('019c6c00-0003-7000-8000-000000000115', '___ Kind spielt im Park.', 'Nominative singular: Kind is a neuter subject, so use das.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"Das"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"Den"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"Dem"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000001","AcceptedAnswers":null,"CaseSensitive":false}', 510, '019a6c00-0001-7000-8000-000000000108'),
+    ('019c6c00-0003-7000-8000-000000000116', 'Complete with the nominative singular article: ___ Frau wohnt in Bern.', 'Nominative singular: Frau is a feminine subject, so use die.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["Die","die"],"CaseSensitive":false}', 520, '019a6c00-0001-7000-8000-000000000108'),
+    ('019c6c00-0003-7000-8000-000000000117', 'Wir haben ___ Auto.', 'Basic negation: Auto is neuter, so use kein.', 1, '{"Options":[{"Id":"00000000-0000-0000-0000-000000000001","Text":"nicht"},{"Id":"00000000-0000-0000-0000-000000000002","Text":"kein"},{"Id":"00000000-0000-0000-0000-000000000003","Text":"keine"}],"CorrectOptionId":"00000000-0000-0000-0000-000000000002","AcceptedAnswers":null,"CaseSensitive":false}', 530, '019a6c00-0001-7000-8000-000000000109'),
+    ('019c6c00-0003-7000-8000-000000000118', 'Complete with the correct negation: Er spricht ___ Englisch.', 'Basic negation: use nicht to negate the verb phrase.', 2, '{"Options":null,"CorrectOptionId":null,"AcceptedAnswers":["nicht"],"CaseSensitive":false}', 540, '019a6c00-0001-7000-8000-000000000109');
+
+INSERT INTO question (id, language_id, prompt, explanation, question_type, configuration, sort_order, created_at_utc, updated_at_utc, archived_at_utc, created_by_user_id, updated_by_user_id, is_published)
+SELECT id, '019a6c00-0001-7000-8000-000000000001', prompt, explanation, question_type, configuration, sort_order, TIMESTAMPTZ '2026-11-19 00:00:00+00', NULL, NULL, NULL, NULL, TRUE FROM evidence_question_seed ORDER BY sort_order ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO question_level (id, question_id, language_level_id, created_at_utc, updated_at_utc)
+SELECT md5('german-a11-evidence-question-level-' || id)::uuid, id, '019a6c00-0001-7000-8000-000000000010', TIMESTAMPTZ '2026-11-19 00:00:00+00', NULL FROM evidence_question_seed ON CONFLICT (question_id, language_level_id) DO NOTHING;
+
+INSERT INTO question_grammar_topic (id, question_id, grammar_topic_id, weight, created_at_utc, updated_at_utc)
+SELECT md5('german-a11-evidence-question-grammar-' || id)::uuid, id, grammar_topic_id, 1.0000, TIMESTAMPTZ '2026-11-19 00:00:00+00', NULL FROM evidence_question_seed ON CONFLICT (question_id, grammar_topic_id) DO NOTHING;
+
+COMMIT;

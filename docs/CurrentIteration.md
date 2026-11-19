@@ -1,16 +1,54 @@
 # Gradivo — Current Iteration
 
-**Updated:** 2026-11-16  
-**Active milestone:** Iteration **12 — Integrated Learner Progress and Diagnostic Diversity**  
-**Status:** **PLANNED**  
-**Next planned work:** Establish the bounded implementation assignments for
-assessment-content expansion, diversified question selection, an integrated
-learner progress view, and vocabulary-practice refinements.
+**Updated:** 2026-11-19  
+**Active milestone:** Iteration **13 — Learning Path and Evidence Foundation**  
+**Status:** **IN PROGRESS**  
+**Current work:** Build the evidence and assessment-selection foundation before
+introducing learner competency states or the Learning Path Overview UI.
 
-> This is an implementation handoff, **not a command to execute work**.
-> A coding agent must follow `AGENTS.md` and receive a specific assignment from
-> the project owner. No commands, builds, tests, database operations or Git
-> operations are authorized for Codex.
+> The project owner has authorised the Iteration 13 evidence-foundation work.
+> Codex may edit repository files in its assigned scope. The project owner runs
+> all builds, tests, database operations and Git commands.
+
+## Iteration 13 evidence foundation
+
+The Learning Path / Overview strategy is recorded in
+[13_LearningPathOverviewStrategy.docx](13_LearningPathOverviewStrategy.docx).
+The first implementation slice establishes a credible question bank and
+balanced assessment sampling before any learner-facing competency state is
+introduced.
+
+- The planned expansion will update the existing
+  `database/content/002_german_a11_questions.sql` in place: two additional
+  proposed questions for each of the nine existing German A1.1 grammar topics,
+  giving a target bank of 54 questions. Their vocabulary links will be updated
+  in the existing `database/content/003_german_a11_vocabulary.sql`.
+- Both guest and authenticated assessment journeys select up to 18 questions.
+  Where the bank has sufficient coverage, selection takes two questions per
+  grammar topic before randomising presentation order.
+- The question script is designed for the current local-only database lifecycle:
+  it may be revised in place, then applied through a clean local rebuild. It is
+  not an immutable deployed-database migration.
+- Assessment-session snapshots remain authoritative for already-created
+  authenticated sessions; the source bank only affects newly created sessions.
+
+Owner review is required for the new German prompts, distractors, accepted
+answers, vocabulary links and database application before this slice can be
+accepted. No learner-state derivation, Learning Path query service or Overview
+UI is implemented by this slice.
+
+## Iteration 12 acceptance
+
+Iteration 12 — Integrated Learner Progress and Diagnostic Diversity — is
+accepted by the project owner. The completed scope, product decisions,
+validation record and deliberately deferred cross-session repeat-avoidance
+refinement are recorded in [Iteration12Completion.md](Iteration12Completion.md).
+
+The historical planning material below is retained for context. Its references
+to a separate `004_german_a11_additional_questions.sql` script are superseded:
+the reviewed 36-question A1.1 bank is maintained in
+`database/content/002_german_a11_questions.sql`, with question-to-vocabulary
+links in `database/content/003_german_a11_vocabulary.sql`.
 
 ## Iteration 12 approved direction
 

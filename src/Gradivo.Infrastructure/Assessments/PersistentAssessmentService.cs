@@ -75,10 +75,11 @@ internal sealed class PersistentAssessmentService(
                 Question = question
             }))
             .GroupBy(item => item.TopicId)
-            .Select(group => group
+            .SelectMany(group => group
                 .OrderBy(_ => Random.Shared.Next())
-                .First()
-                .Question)
+                .Take(AssessmentQuestionSelection.QuestionsPerGrammarTopic)
+                .Select(item => item.Question))
+            .DistinctBy(question => question.Id)
             .OrderBy(_ => Random.Shared.Next())
             .Take(questionCount)
             .ToList();

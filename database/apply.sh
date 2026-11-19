@@ -159,13 +159,6 @@ else
         echo ">> All known additive curriculum content is already applied."
     fi
 
-    german_a11_additional_questions_exist="$(psql_cmd -q -t -A -c "
-        SELECT CASE WHEN EXISTS (
-            SELECT 1
-            FROM question
-            WHERE id = '019b1200-0003-7000-8000-000000000101'::uuid
-        ) THEN 1 ELSE 0 END;
-    ")"
 fi
 
 echo ">> Verifying table counts..."
