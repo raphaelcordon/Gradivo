@@ -30,12 +30,21 @@
 
         @if (_learner is not null)
         {
-            <section class="mt-7" aria-labelledby="evidence-key-heading">
-                <h2 id="evidence-key-heading" class="text-sm font-semibold text-zinc-950">Competency evidence</h2>
+            <section class="mt-7" aria-labelledby="competency-evidence-key-heading">
+                <h2 id="competency-evidence-key-heading" class="text-sm font-semibold text-zinc-950">Competency evidence</h2>
                 <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-700">
                     <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-[#fafafa]" aria-hidden="true"></span>Not assessed</li>
                     <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-zinc-400" aria-hidden="true"></span>Developing</li>
                     <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-zinc-950" aria-hidden="true"></span>Demonstrated</li>
+                </ul>
+            </section>
+            <section class="mt-5" aria-labelledby="vocabulary-familiarity-key-heading">
+                <h2 id="vocabulary-familiarity-key-heading" class="text-sm font-semibold text-zinc-950">Vocabulary familiarity</h2>
+                <p class="mt-1 text-sm text-zinc-600">Your own word-by-word familiarity notes, not assessment evidence.</p>
+                <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-700">
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-[#fafafa]" aria-hidden="true"></span>Not yet known</li>
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 vocabulary-node-learning" aria-hidden="true"></span>Learning</li>
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 vocabulary-node-confident" aria-hidden="true"></span>Confident (75%+ of topic words)</li>
                 </ul>
             </section>
         }
@@ -74,6 +83,46 @@
                                                 </li>
                                             }
                                         </ul>
+                                    }
+
+                                    @if (stage.VocabularyTopics.Count > 0)
+                                    {
+                                        <section class="mt-7" aria-labelledby="@($"vocabulary-{stage.Code}")">
+                                            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                                <h4 id="@($"vocabulary-{stage.Code}")" class="font-brand text-base font-semibold">Vocabulary</h4>
+                                                <p class="text-sm text-zinc-600">
+                                                    @stage.VocabularyTopics.Sum(topic => topic.ItemCount) words across @stage.VocabularyTopics.Count topics
+                                                </p>
+                                            </div>
+                                            @if (_learner is not null)
+                                            {
+                                                <p class="mt-1 text-sm text-zinc-600">
+                                                    @stage.VocabularyTopics.Sum(topic => topic.ConfidentCount) confident ·
+                                                    @stage.VocabularyTopics.Sum(topic => topic.LearningCount) learning ·
+                                                    @stage.VocabularyTopics.Sum(topic => topic.NotYetKnownCount) not yet known
+                                                </p>
+                                            }
+                                            <ul class="mt-4 space-y-3 border-l border-zinc-200 pl-5" aria-label="@stage.Code vocabulary topics">
+                                                @foreach (var topic in stage.VocabularyTopics)
+                                                {
+                                                    <li class="relative min-h-11">
+                                                        <span class="absolute -left-[25px] top-1 h-3 w-3 border shadow-[0_0_0_2px_#fafafa] @VocabularyFamiliarityClass(topic.FamiliarityState)" aria-hidden="true"></span>
+                                                        <p class="font-medium text-zinc-950">@topic.Name</p>
+                                                        @if (topic.FamiliarityState is not null)
+                                                        {
+                                                            <p class="text-sm @VocabularyFamiliarityTextClass(topic.FamiliarityState.Value)">
+                                                                @VocabularyFamiliarityText(topic.FamiliarityState.Value) ·
+                                                                @topic.ConfidentCount confident · @topic.LearningCount learning · @topic.NotYetKnownCount not yet known
+                                                            </p>
+                                                        }
+                                                        @if (!string.IsNullOrWhiteSpace(topic.Description))
+                                                        {
+                                                            <p class="text-sm text-zinc-600">@topic.Description</p>
+                                                        }
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </section>
                                     }
                                 </section>
                             }
@@ -130,9 +179,51 @@
         _ => "bg-[#fafafa]"
     };
 
+    private static string VocabularyFamiliarityText(LearningPathVocabularyFamiliarityState state) => state switch
+    {
+        LearningPathVocabularyFamiliarityState.NotYetKnown => "Not yet known",
+        LearningPathVocabularyFamiliarityState.Learning => "Learning",
+        LearningPathVocabularyFamiliarityState.Confident => "Confident",
+        _ => string.Empty
+    };
+
+    private static string VocabularyFamiliarityClass(LearningPathVocabularyFamiliarityState? state) => state switch
+    {
+        LearningPathVocabularyFamiliarityState.Learning => "vocabulary-node-learning",
+        LearningPathVocabularyFamiliarityState.Confident => "vocabulary-node-confident",
+        _ => "vocabulary-node-not-yet-known"
+    };
+
+    private static string VocabularyFamiliarityTextClass(LearningPathVocabularyFamiliarityState state) => state switch
+    {
+        LearningPathVocabularyFamiliarityState.Learning => "vocabulary-text-learning",
+        LearningPathVocabularyFamiliarityState.Confident => "vocabulary-text-confident",
+        _ => "text-zinc-600"
+    };
+
     private static string LevelNodeClass(CefrLevelPathDto level) => level.IsCurrent
         ? "border-zinc-950 bg-zinc-950 shadow-[0_0_0_2px_#fafafa]"
         : level.Availability == LearningPathAvailability.ComingLater
             ? "border-zinc-300 bg-[#fafafa] shadow-[0_0_0_2px_#fafafa]"
             : "border-zinc-950 bg-[#fafafa] shadow-[0_0_0_2px_#fafafa]";
 }
+
+<style>
+    .vocabulary-node-not-yet-known {
+        background-color: #fafafa;
+        border: 1px solid #18181b;
+    }
+
+    .vocabulary-node-learning {
+        background-color: #fef3c7;
+        border: 1px solid #92400e;
+    }
+
+    .vocabulary-node-confident {
+        background-color: #dcfce7;
+        border: 1px solid #166534;
+    }
+
+    .vocabulary-text-learning { color: #92400e; }
+    .vocabulary-text-confident { color: #166534; }
+</style>

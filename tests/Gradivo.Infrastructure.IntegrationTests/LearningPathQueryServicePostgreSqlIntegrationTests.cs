@@ -30,6 +30,18 @@ public sealed class LearningPathQueryServicePostgreSqlIntegrationTests(PostgreSq
         var a1 = Assert.Single(path.Levels, level => level.Level == CefrLevel.A1);
         Assert.Contains(a1.Stages, stage => stage.Code == "A1.1" && stage.Availability == LearningPathAvailability.Available);
         Assert.Contains(a1.Stages, stage => stage.Code == "A1.2" && stage.Availability == LearningPathAvailability.Planned);
+        var a11 = Assert.Single(a1.Stages, stage => stage.Code == "A1.1");
+        Assert.Equal(90, a11.VocabularyTopics.Sum(topic => topic.ItemCount));
+        Assert.Equal(
+            [
+                "Personal information",
+                "Family and people",
+                "Daily life and places",
+                "Learning and classroom",
+                "Basic communication"
+            ],
+            a11.VocabularyTopics.Select(topic => topic.Name).ToList());
+        Assert.All(a11.VocabularyTopics, topic => Assert.Null(topic.FamiliarityState));
         Assert.All(
             a1.Stages.SelectMany(stage => stage.Competencies),
             competency => Assert.Null(competency.EvidenceState));
@@ -159,6 +171,30 @@ public sealed class LearningPathQueryServicePostgreSqlIntegrationTests(PostgreSq
         Assert.Equal(a11.Id, path!.CurrentStageId);
     }
 
+    [Fact]
+    public async Task GetAsync_rolls_up_self_assessed_vocabulary_by_topic_without_using_competency_evidence_states()
+    {
+        var connectionString = await databaseFixture.CreateDatabaseAsync();
+        var learnerId = await CreateLearnerAsync(connectionString, TestContext.Current.CancellationToken);
+        await SetVocabularyStatesAsync(connectionString, learnerId, TestContext.Current.CancellationToken);
+
+        await using var provider = CreateServiceProvider(connectionString);
+        var path = await provider.GetRequiredService<ILearningPathQueryService>()
+            .GetAsync("de", learnerId, TestContext.Current.CancellationToken);
+        var vocabularyTopics = path!.Levels
+            .SelectMany(level => level.Stages)
+            .Single(stage => stage.Code == "A1.1")
+            .VocabularyTopics;
+
+        var personalInformation = Assert.Single(vocabularyTopics, topic => topic.Code == "personal-information");
+        var familyAndPeople = Assert.Single(vocabularyTopics, topic => topic.Code == "family-and-people");
+
+        Assert.Equal(3, personalInformation.ConfidentCount);
+        Assert.Equal(LearningPathVocabularyFamiliarityState.Learning, personalInformation.FamiliarityState);
+        Assert.True(familyAndPeople.ConfidentCount * 4 >= familyAndPeople.ItemCount * 3);
+        Assert.Equal(LearningPathVocabularyFamiliarityState.Confident, familyAndPeople.FamiliarityState);
+    }
+
     private static ServiceProvider CreateServiceProvider(string connectionString)
     {
         var configuration = new ConfigurationManager { ["ConnectionStrings:GradivoDatabase"] = connectionString };
@@ -233,6 +269,44 @@ public sealed class LearningPathQueryServicePostgreSqlIntegrationTests(PostgreSq
             });
         }
 
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task SetVocabularyStatesAsync(
+        string connectionString,
+        Guid learnerId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = CreateDbContext(connectionString);
+        var topicItems = await context.VocabularyItemTopics
+            .Where(link => link.VocabularyItem.VocabularyItemLevels.Any(level => level.LanguageLevel.Code == "A1.1"))
+            .Select(link => new { link.VocabularyTopic.Code, link.VocabularyItemId })
+            .ToListAsync(cancellationToken);
+        var personalInformationItemIds = topicItems
+            .Where(item => item.Code == "personal-information")
+            .Select(item => item.VocabularyItemId)
+            .Distinct()
+            .Take(3)
+            .ToList();
+        var familyAndPeopleItemIds = topicItems
+            .Where(item => item.Code == "family-and-people")
+            .Select(item => item.VocabularyItemId)
+            .Distinct()
+            .ToList();
+
+        var confidentItemIds = personalInformationItemIds
+            .Concat(familyAndPeopleItemIds)
+            .Distinct()
+            .ToList();
+        context.LearnerVocabularyItems.AddRange(confidentItemIds.Select(itemId => new LearnerVocabularyItem
+        {
+            Id = Guid.CreateVersion7(),
+            LearnerId = learnerId,
+            VocabularyItemId = itemId,
+            SelfAssessmentStatus = LearnerVocabularyStatus.Confident,
+            SelfAssessedAtUtc = DateTimeOffset.UtcNow,
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        }));
         await context.SaveChangesAsync(cancellationToken);
     }
 

@@ -1,10 +1,10 @@
 # Gradivo — Current Iteration
 
-**Updated:** 2026-11-19  
+**Updated:** 2026-11-24  
 **Active milestone:** Iteration **13 — Learning Path and Evidence Foundation**  
 **Status:** **IN PROGRESS**  
-**Current work:** Build the evidence and assessment-selection foundation before
-introducing learner competency states or the Learning Path Overview UI.
+**Current work:** Complete the Learning Path evidence projection and Overview
+experience, including the separate vocabulary-familiarity measurement.
 
 > The project owner has authorised the Iteration 13 evidence-foundation work.
 > Codex may edit repository files in its assigned scope. The project owner runs
@@ -38,10 +38,22 @@ accepted. The Learning Path query service and its first Overview consumer are
 implemented as a derived read path; learner-state rules remain an MVP rule to
 be validated before this slice is accepted.
 
+The A1.1 Learning Path projects its existing vocabulary curriculum as five
+topic branches with factual word counts and learner-recorded vocabulary
+familiarity. The vocabulary roll-up is calculated from the existing
+word-by-word `NotYetKnown`, `Learning` and `Confident` records at read time;
+it is not stored as a progress aggregate. A topic is `Not yet known` when no
+word is marked Learning or Confident, `Learning` when there is activity but
+fewer than 75% of its words are Confident, and `Confident` at 75% or more.
+This remains deliberately distinct from assessment-derived competency evidence:
+it is labelled as a self-assessment and does not claim demonstrated grammar
+competence or CEFR achievement.
+
 Focused PostgreSQL integration coverage for the Learning Path projection has
 been added. It verifies guest evidence omission, the MVP evidence-state
-thresholds, immutable snapshot-topic attribution and current-stage precedence.
-The project owner must run the test suite before recording an acceptance result.
+thresholds, immutable snapshot-topic attribution, current-stage precedence and
+vocabulary familiarity roll-ups. The project owner must run the test suite
+before recording an acceptance result.
 
 ## Iteration 12 acceptance
 

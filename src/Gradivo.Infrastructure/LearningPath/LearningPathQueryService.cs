@@ -10,6 +10,7 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
 {
     private const int MinimumAnswersForDemonstrated = 4;
     private const decimal DemonstratedCorrectThreshold = 0.75m;
+    private const decimal ConfidentVocabularyTopicThreshold = 0.75m;
 
     public async Task<LearningPathDto?> GetAsync(
         string languageCode,
@@ -60,6 +61,63 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
                         assignment.LearningStatus))
                     .ToList()))
             .ToListAsync(cancellationToken);
+
+        var stageIds = stages.Select(stage => stage.Id).ToList();
+        var vocabularyAssignments = await dbContext.VocabularyItemLevels
+            .AsNoTracking()
+            .Where(assignment =>
+                stageIds.Contains(assignment.LanguageLevelId)
+                && assignment.ArchivedAtUtc == null
+                && assignment.VocabularyItem.IsPublished
+                && assignment.VocabularyItem.ArchivedAtUtc == null)
+            .SelectMany(assignment => assignment.VocabularyItem.VocabularyItemTopics
+                .Where(link =>
+                    link.VocabularyTopic.IsPublished
+                    && link.VocabularyTopic.ArchivedAtUtc == null)
+                .Select(link => new VocabularyAssignmentProjection(
+                    assignment.LanguageLevelId,
+                    assignment.VocabularyItemId,
+                    link.VocabularyTopic.Id,
+                    link.VocabularyTopic.Code,
+                    link.VocabularyTopic.Name,
+                    link.VocabularyTopic.Description,
+                    link.VocabularyTopic.SortOrder)))
+            .ToListAsync(cancellationToken);
+
+        var vocabularyItemIds = vocabularyAssignments
+            .Select(assignment => assignment.VocabularyItemId)
+            .Distinct()
+            .ToList();
+        var vocabularyStatuses = learnerId is null
+            ? new Dictionary<Guid, LearnerVocabularyStatus>()
+            : await dbContext.LearnerVocabularyItems
+                .AsNoTracking()
+                .Where(item => item.LearnerId == learnerId.Value && vocabularyItemIds.Contains(item.VocabularyItemId))
+                .ToDictionaryAsync(item => item.VocabularyItemId, item => item.SelfAssessmentStatus, cancellationToken);
+
+        var vocabularyTopicsByStage = vocabularyAssignments
+            .GroupBy(assignment => new VocabularyTopicGroupKey(
+                assignment.LanguageLevelId,
+                assignment.VocabularyTopicId,
+                assignment.Code,
+                assignment.Name,
+                assignment.Description,
+                assignment.SortOrder))
+            .GroupBy(group => group.Key.LanguageLevelId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<LearningPathVocabularyTopicDto>)group
+                    .OrderBy(topic => topic.Key.SortOrder)
+                    .ThenBy(topic => topic.Key.Name)
+                    .Select(topic => ToVocabularyTopicDto(topic, vocabularyStatuses, learnerId is not null))
+                    .ToList());
+
+        stages = stages
+            .Select(stage => stage with
+            {
+                VocabularyTopics = vocabularyTopicsByStage.GetValueOrDefault(stage.Id, [])
+            })
+            .ToList();
 
         var currentStageId = learnerId is null
             ? null
@@ -171,7 +229,8 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
                         includesLearnerEvidence
                             ? ToEvidenceState(evidence.GetValueOrDefault(competency.Id))
                             : null))
-                    .ToList()))
+                    .ToList(),
+                stage.VocabularyTopics))
             .ToList();
 
         if (level == CefrLevel.A1 && !levelStages.Any(stage => stage.Code == "A1.2"))
@@ -182,6 +241,7 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
                 "Planned content",
                 LearningPathAvailability.Planned,
                 false,
+                [],
                 []));
         }
 
@@ -207,6 +267,50 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
             : LearningPathEvidenceState.Developing;
     }
 
+    private static LearningPathVocabularyTopicDto ToVocabularyTopicDto(
+        IGrouping<VocabularyTopicGroupKey, VocabularyAssignmentProjection> topic,
+        IReadOnlyDictionary<Guid, LearnerVocabularyStatus> statuses,
+        bool includesLearnerEvidence)
+    {
+        var itemIds = topic.Select(item => item.VocabularyItemId).Distinct().ToList();
+        if (!includesLearnerEvidence)
+        {
+            return new LearningPathVocabularyTopicDto(
+                topic.Key.VocabularyTopicId,
+                topic.Key.Code,
+                topic.Key.Name,
+                topic.Key.Description,
+                itemIds.Count,
+                0,
+                0,
+                0,
+                null);
+        }
+
+        var notYetKnownCount = itemIds.Count(itemId =>
+            !statuses.TryGetValue(itemId, out var status) || status == LearnerVocabularyStatus.NotYetKnown);
+        var learningCount = itemIds.Count(itemId =>
+            statuses.GetValueOrDefault(itemId) == LearnerVocabularyStatus.Learning);
+        var confidentCount = itemIds.Count(itemId =>
+            statuses.GetValueOrDefault(itemId) == LearnerVocabularyStatus.Confident);
+        var familiarityState = confidentCount >= itemIds.Count * ConfidentVocabularyTopicThreshold
+            ? LearningPathVocabularyFamiliarityState.Confident
+            : learningCount > 0 || confidentCount > 0
+                ? LearningPathVocabularyFamiliarityState.Learning
+                : LearningPathVocabularyFamiliarityState.NotYetKnown;
+
+        return new LearningPathVocabularyTopicDto(
+            topic.Key.VocabularyTopicId,
+            topic.Key.Code,
+            topic.Key.Name,
+            topic.Key.Description,
+            itemIds.Count,
+            notYetKnownCount,
+            learningCount,
+            confidentCount,
+            familiarityState);
+    }
+
     private static string GetLevelDisplayName(CefrLevel level) => level switch
     {
         CefrLevel.A1 => "Beginner",
@@ -224,7 +328,10 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
         string DisplayName,
         CefrLevel CefrLevel,
         int Sequence,
-        IReadOnlyList<CompetencyProjection> Competencies);
+        IReadOnlyList<CompetencyProjection> Competencies)
+    {
+        public IReadOnlyList<LearningPathVocabularyTopicDto> VocabularyTopics { get; init; } = [];
+    }
 
     private sealed record CompetencyProjection(
         Guid Id,
@@ -234,5 +341,20 @@ internal sealed class LearningPathQueryService(GradivoDbContext dbContext) : ILe
         LearningStatus CurriculumStatus);
 
     private sealed record AttemptProjection(bool IsCorrect, string Snapshot);
+    private sealed record VocabularyAssignmentProjection(
+        Guid LanguageLevelId,
+        Guid VocabularyItemId,
+        Guid VocabularyTopicId,
+        string Code,
+        string Name,
+        string? Description,
+        int SortOrder);
+    private sealed record VocabularyTopicGroupKey(
+        Guid LanguageLevelId,
+        Guid VocabularyTopicId,
+        string Code,
+        string Name,
+        string? Description,
+        int SortOrder);
     private readonly record struct EvidenceTotals(int Answered, int Correct);
 }

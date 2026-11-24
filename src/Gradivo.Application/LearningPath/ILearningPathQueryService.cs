@@ -35,7 +35,8 @@ public sealed record LearningStagePathDto(
     string DisplayName,
     LearningPathAvailability Availability,
     bool IsCurrent,
-    IReadOnlyList<LearningPathCompetencyDto> Competencies);
+    IReadOnlyList<LearningPathCompetencyDto> Competencies,
+    IReadOnlyList<LearningPathVocabularyTopicDto> VocabularyTopics);
 
 public sealed record LearningPathCompetencyDto(
     Guid Id,
@@ -44,6 +45,17 @@ public sealed record LearningPathCompetencyDto(
     string? Description,
     LearningStatus CurriculumStatus,
     LearningPathEvidenceState? EvidenceState);
+
+public sealed record LearningPathVocabularyTopicDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string? Description,
+    int ItemCount,
+    int NotYetKnownCount,
+    int LearningCount,
+    int ConfidentCount,
+    LearningPathVocabularyFamiliarityState? FamiliarityState);
 
 public enum LearningPathAvailability
 {
@@ -57,4 +69,15 @@ public enum LearningPathEvidenceState
     NotAssessed = 1,
     Developing = 2,
     Demonstrated = 3
+}
+
+/// <summary>
+/// A learner-recorded vocabulary familiarity roll-up. This is deliberately
+/// distinct from assessment-derived competency evidence.
+/// </summary>
+public enum LearningPathVocabularyFamiliarityState
+{
+    NotYetKnown = 1,
+    Learning = 2,
+    Confident = 3
 }
