@@ -1,11 +1,138 @@
-﻿@page "/"
+@page "/"
+@rendermode InteractiveServer
+@using Gradivo.Application.Identity
+@using Gradivo.Application.LearningPath
+@using Microsoft.AspNetCore.Components.Authorization
+@inject ILearningPathQueryService LearningPath
+@inject IAuthenticatedLearnerService AuthenticatedLearner
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
-<PageTitle>Gradivo</PageTitle>
+<PageTitle>Learning path</PageTitle>
 
-<section class="max-w-3xl">
-    <p class="text-sm font-medium text-zinc-600">German A1.1</p>
-    <h1 class="mt-3 font-brand text-4xl font-semibold tracking-tight sm:text-5xl">Check what you know</h1>
-    <p class="mt-6 max-w-2xl text-lg leading-8 text-zinc-700">Gradivo helps you assess your existing knowledge against curriculum expectations and identify areas for further attention.</p>
-    <a class="primary-action mt-10" href="/check">Start the German A1.1 assessment</a>
-    <p class="mt-5 text-sm text-zinc-600">No account is required. Guest results are not saved.</p>
-</section>
+<main class="max-w-4xl">
+    @if (_isLoading)
+    {
+        <p class="text-zinc-700">Loading your learning path…</p>
+    }
+    else if (_path is null)
+    {
+        <p class="text-zinc-700">The German learning path is not available right now.</p>
+    }
+    else
+    {
+        <p class="text-sm font-semibold text-zinc-600">@_path.LanguageName</p>
+        <h1 class="mt-2 font-brand text-4xl font-semibold tracking-tight sm:text-5xl">
+            @(_learner is null ? "Learning path" : "Your learning path")
+        </h1>
+        <p class="mt-4 max-w-2xl text-lg leading-8 text-zinc-700">
+            @(_learner is null ? "Explore what German A1 covers and check your knowledge against the available curriculum." : CurrentStageDescription)
+        </p>
+
+        @if (_learner is not null)
+        {
+            <section class="mt-7" aria-labelledby="evidence-key-heading">
+                <h2 id="evidence-key-heading" class="text-sm font-semibold text-zinc-950">Competency evidence</h2>
+                <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-700">
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-[#fafafa]" aria-hidden="true"></span>Not assessed</li>
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-zinc-400" aria-hidden="true"></span>Developing</li>
+                    <li class="flex items-center gap-2"><span class="h-3 w-3 border border-zinc-900 bg-zinc-950" aria-hidden="true"></span>Demonstrated</li>
+                </ul>
+            </section>
+        }
+
+        <div class="mt-10 max-w-3xl border-l border-zinc-300 pl-5 sm:pl-7">
+            @foreach (var level in _path.Levels)
+            {
+                <section class="relative pb-10 last:pb-0">
+                    <div class="absolute -left-[30px] top-1 z-10 h-4 w-4 border sm:-left-[38px] @LevelNodeClass(level)" aria-hidden="true"></div>
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h2 class="font-brand text-2xl font-semibold tracking-tight">@level.Code</h2>
+                        <p class="text-sm text-zinc-600">@level.DisplayName · @AvailabilityText(level.Availability)</p>
+                    </div>
+                    @if (level.Stages.Count > 0)
+                    {
+                        <div class="mt-5 space-y-5 border-l border-zinc-200 pl-5">
+                            @foreach (var stage in level.Stages)
+                            {
+                                <section>
+                                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                        <h3 class="font-brand text-lg font-semibold">@stage.Code</h3>
+                                        <p class="text-sm text-zinc-600">@(stage.IsCurrent ? "Current focus" : AvailabilityText(stage.Availability))</p>
+                                    </div>
+                                    @if (stage.Competencies.Count > 0)
+                                    {
+                                        <ul class="mt-4 space-y-3 border-l border-zinc-200 pl-5" aria-label="@stage.Code competencies">
+                                            @foreach (var competency in stage.Competencies)
+                                            {
+                                                <li class="relative min-h-11">
+                                                    <span class="absolute -left-[25px] top-1 z-10 h-3 w-3 border border-zinc-900 shadow-[0_0_0_2px_#fafafa] @EvidenceClass(competency.EvidenceState)" aria-hidden="true"></span>
+                                                    <p class="font-medium text-zinc-950">@competency.Name</p>
+                                                    @if (competency.EvidenceState is not null)
+                                                    {
+                                                        <p class="text-sm text-zinc-600">@EvidenceText(competency.EvidenceState.Value)</p>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </section>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+        <a class="primary-action mt-10 inline-flex" href="/check">@(_learner is null ? "Check A1.1" : "Continue assessment")</a>
+    }
+</main>
+
+@code {
+    private LearningPathDto? _path;
+    private AuthenticatedLearnerDto? _learner;
+    private bool _isLoading = true;
+
+    private string CurrentStageDescription => _path?.Levels.SelectMany(level => level.Stages).SingleOrDefault(stage => stage.IsCurrent) is { } stage
+        ? $"You are currently working through {stage.Code}."
+        : "Explore the German curriculum and check what your current evidence shows.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authenticationState.User.Identity?.IsAuthenticated == true)
+        {
+            _learner = await AuthenticatedLearner.GetExistingLearnerAsync();
+        }
+
+        _path = await LearningPath.GetAsync("de", _learner?.LearnerId);
+        _isLoading = false;
+    }
+
+    private static string AvailabilityText(LearningPathAvailability availability) => availability switch
+    {
+        LearningPathAvailability.Available => "Available",
+        LearningPathAvailability.Planned => "Planned content",
+        LearningPathAvailability.ComingLater => "Coming later",
+        _ => string.Empty
+    };
+
+    private static string EvidenceText(LearningPathEvidenceState state) => state switch
+    {
+        LearningPathEvidenceState.NotAssessed => "Not assessed",
+        LearningPathEvidenceState.Developing => "Developing",
+        LearningPathEvidenceState.Demonstrated => "Demonstrated",
+        _ => string.Empty
+    };
+
+    private static string EvidenceClass(LearningPathEvidenceState? state) => state switch
+    {
+        LearningPathEvidenceState.Demonstrated => "bg-zinc-950",
+        LearningPathEvidenceState.Developing => "bg-zinc-400",
+        _ => "bg-[#fafafa]"
+    };
+
+    private static string LevelNodeClass(CefrLevelPathDto level) => level.IsCurrent
+        ? "border-zinc-950 bg-zinc-950 shadow-[0_0_0_2px_#fafafa]"
+        : level.Availability == LearningPathAvailability.ComingLater
+            ? "border-zinc-300 bg-[#fafafa] shadow-[0_0_0_2px_#fafafa]"
+            : "border-zinc-950 bg-[#fafafa] shadow-[0_0_0_2px_#fafafa]";
+}

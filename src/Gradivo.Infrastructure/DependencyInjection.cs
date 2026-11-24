@@ -1,10 +1,12 @@
 using Gradivo.Application.Curriculum;
 using Gradivo.Application.Assessments;
 using Gradivo.Application.Identity;
+using Gradivo.Application.LearningPath;
 using Gradivo.Application.Vocabulary;
 using Gradivo.Data;
 using Gradivo.Infrastructure.Assessments;
 using Gradivo.Infrastructure.Identity;
+using Gradivo.Infrastructure.LearningPath;
 using Gradivo.Infrastructure.Curriculum;
 using Gradivo.Infrastructure.Vocabulary;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +75,7 @@ public static class DependencyInjection
                 .AddRequirements(new ConfirmedEmailRequirement())));
         services.AddScoped<IAuthorizationHandler, ConfirmedEmailHandler>();
         services.AddScoped<ICurriculumQueryService, CurriculumQueryService>();
+        services.AddScoped<ILearningPathQueryService, LearningPathQueryService>();
         services.AddScoped<IAssessmentQuestionService, AssessmentQuestionService>();
         services.AddScoped<IPersistentAssessmentService, PersistentAssessmentService>();
         services.AddScoped<ILearnerVocabularyInventoryService, LearnerVocabularyInventoryService>();

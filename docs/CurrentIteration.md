@@ -34,8 +34,9 @@ introduced.
 
 Owner review is required for the new German prompts, distractors, accepted
 answers, vocabulary links and database application before this slice can be
-accepted. No learner-state derivation, Learning Path query service or Overview
-UI is implemented by this slice.
+accepted. The Learning Path query service and its first Overview consumer are
+implemented as a derived read path; learner-state rules remain an MVP rule to
+be validated before this slice is accepted.
 
 ## Iteration 12 acceptance
 
