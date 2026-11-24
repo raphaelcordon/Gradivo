@@ -38,6 +38,11 @@ accepted. The Learning Path query service and its first Overview consumer are
 implemented as a derived read path; learner-state rules remain an MVP rule to
 be validated before this slice is accepted.
 
+Focused PostgreSQL integration coverage for the Learning Path projection has
+been added. It verifies guest evidence omission, the MVP evidence-state
+thresholds, immutable snapshot-topic attribution and current-stage precedence.
+The project owner must run the test suite before recording an acceptance result.
+
 ## Iteration 12 acceptance
 
 Iteration 12 — Integrated Learner Progress and Diagnostic Diversity — is
