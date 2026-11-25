@@ -1,0 +1,70 @@
+@page "/"
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Gradivo · Find your way forward</PageTitle>
+
+@if (!_redirecting)
+{
+<div class="welcome">
+    <section class="welcome-hero" aria-labelledby="welcome-title">
+        <div class="welcome-copy">
+            <p class="welcome-eyebrow">A clearer picture of your language knowledge</p>
+            <h1 id="welcome-title">Find your way forward in a language<span>.</span></h1>
+            <p class="welcome-intro">Check what you know, see where you feel confident, and discover what to focus on next.</p>
+            <div class="welcome-actions">
+                <a class="welcome-primary" href="/check">Check your German <span aria-hidden="true">↗</span></a>
+                <AuthorizeView>
+                    <Authorized><a class="welcome-secondary" href="/overview">Your overview <span aria-hidden="true">→</span></a></Authorized>
+                    <NotAuthorized><a class="welcome-secondary" href="/account/register">Create an account <span aria-hidden="true">→</span></a></NotAuthorized>
+                </AuthorizeView>
+            </div>
+            <p class="welcome-note">Starting with German A1.1 · Explore at your own pace</p>
+        </div>
+        <div class="welcome-art" aria-hidden="true">
+            <div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>
+            <div class="art-card art-card-main"><span class="art-kicker">YOUR LEARNING PATH</span><strong>A little more<br />clarity, every step.</strong><div class="art-path"><i></i><i></i><i></i><i></i></div></div>
+            <div class="art-card art-card-words"><span class="art-square"></span> Words <small>Explore your vocabulary</small></div>
+            <div class="art-card art-card-check"><span>✓</span> Make sense of<br />what you know</div>
+            <div class="art-spark">✳</div>
+        </div>
+    </section>
+
+    <section class="welcome-purpose" aria-labelledby="purpose-title">
+        <p class="welcome-eyebrow">A different kind of companion</p>
+        <h2 id="purpose-title">Understanding comes before the next step.</h2>
+        <p>Gradivo helps you understand your language knowledge. It isn’t a language course or a replacement for lessons.</p>
+        <div class="welcome-steps">
+            <article><span>01</span><h3>Check</h3><p>Answer questions across the topics in your current stage.</p></article>
+            <article><span>02</span><h3>Understand</h3><p>See your assessment evidence alongside your own vocabulary familiarity notes.</p></article>
+            <article><span>03</span><h3>Improve</h3><p>Use that picture to choose what you want to work on next.</p></article>
+        </div>
+    </section>
+
+    <section class="welcome-languages" aria-labelledby="languages-title">
+        <div><p class="welcome-eyebrow">More paths ahead</p><h2 id="languages-title">One idea, more languages.</h2><p>We’re beginning with German and plan to bring Gradivo to more languages over time.</p></div>
+        <ol><li><span>01</span><strong>German</strong><small>Available now</small></li><li><span>02</span><strong>Italian</strong><small>Planned next</small></li><li><span>03</span><strong>English</strong><small>Planned after Italian</small></li></ol>
+    </section>
+    <section class="welcome-close"><h2>Ready to see where you stand?</h2><a class="welcome-primary" href="/check">Check your German <span aria-hidden="true">↗</span></a></section>
+</div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "welcome")]
+    public bool ShowWelcome { get; set; }
+
+    private bool _redirecting = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (authenticationState.User.Identity?.IsAuthenticated == true && !ShowWelcome)
+        {
+            Navigation.NavigateTo("/overview", replace: true);
+            return;
+        }
+
+        _redirecting = false;
+    }
+}

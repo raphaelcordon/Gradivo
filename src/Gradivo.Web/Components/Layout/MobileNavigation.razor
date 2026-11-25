@@ -2,9 +2,9 @@
 
 <nav class="bottom-navigation fixed inset-x-0 bottom-0 z-10 border-t border-outline bg-paper sm:hidden" aria-label="Primary navigation">
     <div class="mx-auto grid max-w-6xl grid-cols-5 px-1">
-        <a class="@OverviewNavigationClass" href="/" aria-current="@OverviewAriaCurrent">
+        <a class="@OverviewNavigationClass" href="/overview" aria-current="@OverviewAriaCurrent">
             <span class="text-base leading-none" aria-hidden="true">⌂</span>
-            <span class="mt-1">Home</span>
+            <span class="mt-1">Overview</span>
         </a>
         <a class="@CheckNavigationClass" href="/check" aria-current="@CheckAriaCurrent">
             <span class="text-base leading-none" aria-hidden="true">✓</span>
@@ -26,13 +26,13 @@
 </nav>
 
 @code {
-    private string OverviewNavigationClass => NavigationClass(string.Empty);
+    private string OverviewNavigationClass => NavigationClass("overview");
     private string CheckNavigationClass => NavigationClass("check");
     private string VocabularyNavigationClass => NavigationClass("vocabulary");
     private string ProgressNavigationClass => NavigationClass("progress");
     private string ResultsNavigationClass => NavigationClass("results");
 
-    private string? OverviewAriaCurrent => AriaCurrent(string.Empty);
+    private string? OverviewAriaCurrent => AriaCurrent("overview");
     private string? CheckAriaCurrent => AriaCurrent("check");
     private string? VocabularyAriaCurrent => AriaCurrent("vocabulary");
     private string? ProgressAriaCurrent => AriaCurrent("progress");

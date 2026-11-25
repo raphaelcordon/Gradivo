@@ -4,7 +4,6 @@ using Gradivo.Application.Identity;
 using Gradivo.Infrastructure.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
 
@@ -115,7 +114,7 @@ public static class AccountEndpointRouteBuilderExtensions
         var result = await signInManager.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
         if (result.Succeeded)
         {
-            return Results.LocalRedirect(returnUrl ?? "/");
+            return Results.LocalRedirect(returnUrl ?? "/overview");
         }
 
         return AccountRedirect("/account/sign-in", GetSignInFailureStatus(result), returnUrl);

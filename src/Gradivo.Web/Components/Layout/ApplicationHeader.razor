@@ -3,11 +3,11 @@
 
 <header class="border-b border-outline bg-paper">
     <div class="mx-auto flex min-h-14 max-w-6xl items-center gap-4 px-4 sm:min-h-16 sm:px-8">
-        <a class="logo-link flex min-h-11 items-center px-1" href="/" aria-label="Gradivo overview">
+        <a class="logo-link flex min-h-11 items-center px-1" href="/?welcome=true" aria-label="Gradivo home">
             <img class="h-8 w-auto sm:h-9" src="assets/brand/gradivo-logo-horizontal.svg" alt="Gradivo" />
         </a>
         <nav class="hidden flex-1 items-center justify-center gap-7 sm:flex" aria-label="Primary navigation">
-            <a class="@OverviewNavigationClass" href="/">Overview</a>
+            <a class="@OverviewNavigationClass" href="/overview">Overview</a>
             <a class="@CheckNavigationClass" href="/check">Check</a>
             <a class="@VocabularyNavigationClass" href="/vocabulary">Vocabulary</a>
             <a class="@ProgressNavigationClass" href="/progress">Progress</a>
@@ -18,7 +18,7 @@
 </header>
 
 @code {
-    private string OverviewNavigationClass => NavigationClass(string.Empty);
+    private string OverviewNavigationClass => NavigationClass("overview");
     private string CheckNavigationClass => NavigationClass("check");
     private string VocabularyNavigationClass => NavigationClass("vocabulary");
     private string ProgressNavigationClass => NavigationClass("progress");
