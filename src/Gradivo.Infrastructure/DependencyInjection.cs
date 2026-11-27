@@ -82,7 +82,20 @@ public static class DependencyInjection
         services.AddScoped<IVocabularyCatalogueService, VocabularyCatalogueService>();
         services.AddScoped<IAuthenticatedLearnerService, AuthenticatedLearnerService>();
         services.Configure<EmailDeliveryOptions>(configuration.GetSection(EmailDeliveryOptions.SectionName));
-        services.AddTransient<IAccountEmailSender, SmtpAccountEmailSender>();
+        services.AddOptions<PostmarkSettings>()
+            .Bind(configuration.GetSection(PostmarkSettings.SectionName))
+            .Validate(options => !string.IsNullOrWhiteSpace(options.ApiToken), "PostmarkSettings:ApiToken is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SenderEmail), "PostmarkSettings:SenderEmail is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SenderName), "PostmarkSettings:SenderName is required.")
+            .ValidateOnStart();
+        services.AddOptions<PostmarkTemplateOptions>()
+            .Bind(configuration.GetSection(PostmarkTemplateOptions.SectionName));
+        services.AddHttpClient<PostmarkAccountEmailSender>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.postmarkapp.com/");
+        });
+        services.AddTransient<IAccountEmailSender>(serviceProvider =>
+            serviceProvider.GetRequiredService<PostmarkAccountEmailSender>());
 
         return services;
     }

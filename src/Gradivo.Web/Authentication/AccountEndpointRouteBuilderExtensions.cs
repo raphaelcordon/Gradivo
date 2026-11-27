@@ -82,7 +82,9 @@ public static class AccountEndpointRouteBuilderExtensions
                 user.Email!,
                 "Confirm your Gradivo account",
                 $"<p>Confirm your Gradivo account by selecting <a href=\"{HtmlEncoder.Default.Encode(link)}\">Confirm email</a>.</p>",
-                $"Confirm your Gradivo account: {link}"), CancellationToken.None);
+                $"Confirm your Gradivo account: {link}",
+                AccountEmailTemplateKeys.IdentityEmailVerifyEn,
+                new Dictionary<string, object?> { ["actionUrl"] = link }), CancellationToken.None);
         }
         catch (Exception exception)
         {
@@ -148,7 +150,9 @@ public static class AccountEndpointRouteBuilderExtensions
                     user.Email,
                     "Confirm your Gradivo account",
                     $"<p>Confirm your Gradivo account by selecting <a href=\"{HtmlEncoder.Default.Encode(link)}\">Confirm email</a>.</p>",
-                    $"Confirm your Gradivo account: {link}"), CancellationToken.None);
+                    $"Confirm your Gradivo account: {link}",
+                    AccountEmailTemplateKeys.IdentityEmailVerifyEn,
+                    new Dictionary<string, object?> { ["actionUrl"] = link }), CancellationToken.None);
             }
             catch (Exception exception)
             {
@@ -212,7 +216,9 @@ public static class AccountEndpointRouteBuilderExtensions
                     user.Email,
                     "Reset your Gradivo password",
                     $"<p>Reset your Gradivo password by selecting <a href=\"{HtmlEncoder.Default.Encode(link)}\">Reset password</a>.</p>",
-                    $"Reset your Gradivo password: {link}"), CancellationToken.None);
+                    $"Reset your Gradivo password: {link}",
+                    AccountEmailTemplateKeys.IdentityPasswordResetEn,
+                    new Dictionary<string, object?> { ["actionUrl"] = link }), CancellationToken.None);
             }
             catch (Exception exception)
             {
@@ -287,7 +293,9 @@ public static class AccountEndpointRouteBuilderExtensions
                 newEmail,
                 "Confirm your new Gradivo email address",
                 $"<p>Confirm your new email address by selecting <a href=\"{HtmlEncoder.Default.Encode(link)}\">Confirm email change</a>.</p>",
-                $"Confirm your new Gradivo email address: {link}"), CancellationToken.None);
+                $"Confirm your new Gradivo email address: {link}",
+                AccountEmailTemplateKeys.IdentityEmailChangeConfirmEn,
+                new Dictionary<string, object?> { ["actionUrl"] = link, ["newEmail"] = newEmail }), CancellationToken.None);
         }
         catch (Exception exception)
         {
