@@ -35,6 +35,7 @@ services:
       PGPORT: 5432
     volumes:
       - ./database/schema:/schema:ro
+      - ./database/content:/content:ro
       - ./deploy/database/initialize.sh:/usr/local/bin/initialize-gradivo-database:ro
     entrypoint: ["/bin/sh", "/usr/local/bin/initialize-gradivo-database"]
     networks:
