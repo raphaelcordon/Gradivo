@@ -52,6 +52,7 @@ jobs:
           POSTMARKSETTINGS_SENDER_NAME: ${{ secrets.POSTMARKSETTINGS_SENDER_NAME }}
           POSTMARKSETTINGS_MESSAGE_STREAM: ${{ secrets.POSTMARKSETTINGS_MESSAGE_STREAM }}
           PUBLIC_BASE_URL: ${{ secrets.PUBLIC_BASE_URL }}
+          LETSENCRYPT_EMAIL: ${{ secrets.LETSENCRYPT_EMAIL }}
         run: |
           umask 077
           write_env() {
@@ -73,7 +74,7 @@ jobs:
             write_env POSTMARKSETTINGS_SENDER_NAME "$POSTMARKSETTINGS_SENDER_NAME"
             write_env POSTMARKSETTINGS_MESSAGE_STREAM "$POSTMARKSETTINGS_MESSAGE_STREAM"
             write_env PUBLIC_BASE_URL "$PUBLIC_BASE_URL"
-            write_env LETSENCRYPT_EMAIL "$POSTMARKSETTINGS_SENDER_EMAIL"
+            write_env LETSENCRYPT_EMAIL "$LETSENCRYPT_EMAIL"
           } > .env.production
 
       - name: Configure deployment SSH key
