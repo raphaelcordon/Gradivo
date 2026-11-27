@@ -78,6 +78,8 @@ services:
 
   certbot:
     image: certbot/certbot:v4.1.1
+    environment:
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:?LETSENCRYPT_EMAIL is required}
     volumes:
       - certbot_etc:/etc/letsencrypt
       - certbot_webroot:/var/www/certbot
