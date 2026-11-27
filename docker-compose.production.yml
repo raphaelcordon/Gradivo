@@ -1,0 +1,93 @@
+name: gradivo
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?DB_DATABASE is required}
+      POSTGRES_USER: ${DB_ADMIN_USER:?DB_ADMIN_USER is required}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - internal
+
+  schema:
+    image: postgres:17-alpine
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_ADMIN_USER: ${DB_ADMIN_USER:?DB_ADMIN_USER is required}
+      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
+      DB_APP_USER: ${DB_APP_USER:?DB_APP_USER is required}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD is required}
+      PGHOST: postgres
+      PGPORT: 5432
+    volumes:
+      - ./database/schema:/schema:ro
+      - ./deploy/database/initialize.sh:/usr/local/bin/initialize-gradivo-database:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/initialize-gradivo-database"]
+    networks:
+      - internal
+
+  web:
+    image: ${IMAGE_REPOSITORY:?IMAGE_REPOSITORY is required}:${IMAGE_TAG:?IMAGE_TAG is required}
+    restart: unless-stopped
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__GradivoDatabase: >-
+        Host=postgres;Port=5432;Database=${DB_DATABASE};Username=${DB_APP_USER};Password=${DB_APP_PASSWORD}
+      DataProtection__KeyDirectory: /var/lib/gradivo/dataprotection-keys
+      Email__PublicBaseUrl: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL is required}
+      PostmarkSettings__ApiToken: ${POSTMARKSETTINGS_APITOKEN:?POSTMARKSETTINGS_APITOKEN is required}
+      PostmarkSettings__SenderEmail: ${POSTMARKSETTINGS_SENDER_EMAIL:?POSTMARKSETTINGS_SENDER_EMAIL is required}
+      PostmarkSettings__SenderName: ${POSTMARKSETTINGS_SENDER_NAME:?POSTMARKSETTINGS_SENDER_NAME is required}
+      PostmarkSettings__MessageStream: ${POSTMARKSETTINGS_MESSAGE_STREAM:?POSTMARKSETTINGS_MESSAGE_STREAM is required}
+    volumes:
+      - dataprotection_keys:/var/lib/gradivo/dataprotection-keys
+    networks:
+      - internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - certbot_etc:/etc/letsencrypt:ro
+      - certbot_webroot:/var/www/certbot:ro
+    networks:
+      - internal
+
+  certbot:
+    image: certbot/certbot:v4.1.1
+    volumes:
+      - certbot_etc:/etc/letsencrypt
+      - certbot_webroot:/var/www/certbot
+
+volumes:
+  postgres_data:
+  dataprotection_keys:
+  certbot_etc:
+  certbot_webroot:
+
+networks:
+  internal:
+    driver: bridge

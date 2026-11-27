@@ -4,6 +4,8 @@ using Gradivo.Infrastructure;
 using Gradivo.Web.Assessment;
 using Gradivo.Application.Identity;
 using Gradivo.Web.Authentication;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +18,15 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddGradivoAccountRateLimiting();
 builder.Services.AddScoped<GuestAssessmentSession>();
 builder.Services.AddScoped<IAuthenticatedUserAccessor, BlazorAuthenticatedUserAccessor>();
+
+var dataProtectionKeyDirectory = builder.Configuration["DataProtection:KeyDirectory"];
+
+if (!string.IsNullOrWhiteSpace(dataProtectionKeyDirectory))
+{
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyDirectory))
+        .SetApplicationName("Gradivo");
+}
 
 var app = builder.Build();
 
@@ -36,6 +47,16 @@ if (string.Equals(
 }
 
 // Configure the HTTP request pipeline.
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+
+// The web container is not published to the host; Nginx is its only externally reachable proxy.
+forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
