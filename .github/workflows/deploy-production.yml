@@ -98,7 +98,7 @@ jobs:
             database/schema/002_identity_schema.sql \
             database/schema/003_learner_identity_fk.sql
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            'sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0750 /opt/gradivo'
+            'test -d /opt/gradivo && test -w /opt/gradivo'
           scp -o StrictHostKeyChecking=accept-new deployment.tar.gz \
             "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/gradivo/deployment.tar.gz"
           scp -o StrictHostKeyChecking=accept-new .env.production \
