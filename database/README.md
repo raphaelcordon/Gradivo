@@ -22,7 +22,7 @@ psql "$GRADIVO_DATABASE_URL" -Atc "SELECT count(*) FROM information_schema.table
 dropdb gradivo_schema_validation
 ```
 
-The public-table count is `17`. Apply the two Identity scripts afterward; they add seven tables in the separate `identity` schema. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
+The initial public-table count is `18`. The two Identity scripts add seven tables in the separate `identity` schema. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
 
 `GRADIVO_DATABASE_URL` uses PostgreSQL URI syntax for `psql`; it is not valid input for Npgsql or EF Core tooling.
 
@@ -40,7 +40,7 @@ The public-table count is `17`. Apply the two Identity scripts afterward; they a
 
 ## Hand-maintained EF Core model
 
-`src/Gradivo.Data` contains the manually maintained public-schema `GradivoDbContext`, 17 entity classes, and one Fluent API configuration per table. SQL remains authoritative: after an approved SQL change, update the matching entity and configuration by hand, then validate against a disposable database created from the scripts. No generated entities, T4 templates, or scaffold connection setting remain in the repository.
+`src/Gradivo.Data` contains the manually maintained public-schema `GradivoDbContext`, 18 entity classes, and one Fluent API configuration per table. SQL remains authoritative: after an approved SQL change, update the matching entity and configuration by hand, then validate against a disposable database created from the scripts. No generated entities, T4 templates, or scaffold connection setting remain in the repository.
 
 The maintained model preserves the established base hierarchy: `Language`, `LanguageLevel`, `GrammarTopic`, `VocabularyItem`, `VocabularyTopic`, and `Question` use `PublishableBase`; `GrammarTopicLevel` and `VocabularyItemLevel` use `AuditableBase`; `Learner` uses `ArchivableBase`; all remaining public entities use `Base`. The short-backed domain enums map explicitly to PostgreSQL `SMALLINT`, and JSON payloads remain string-backed `jsonb` columns.
 
@@ -67,6 +67,8 @@ No connection string is placed in generated code, class libraries' configuration
 `database/schema/002_identity_schema.sql` creates the PostgreSQL `identity` schema and the seven standard ASP.NET Core Identity tables: `AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetRoleClaims`, `AspNetUserLogins`, and `AspNetUserTokens`. Identity owns credential and account-security data only; Gradivo learner profiles and assessment evidence remain in the public schema.
 
 `database/schema/003_learner_identity_fk.sql` adds the optional one-to-one relationship from `public.learner.identity_user_id` to `identity."AspNetUsers"."Id"`. The existing unique `uq_learner_identity_user` constraint remains the one-to-one enforcement. The foreign key uses `ON DELETE RESTRICT`, preventing an Identity account from being deleted while it remains associated with a learner and its evidence.
+
+`learner_vocabulary_item` is part of the initial public schema. It stores a learner's vocabulary self-assessment and practice-priority state, uses restrictive foreign keys to `learner` and `vocabulary_item`, permits only the three short-backed `LearnerVocabularyStatus` values, and prevents duplicate learner/item state through a unique constraint.
 
 Apply the ordered scripts exactly once after `001_initial_schema.sql`:
 
@@ -106,7 +108,7 @@ WHERE table_schema = 'public'
   AND table_type = 'BASE TABLE';
 ```
 
-The expected identity-table list has seven rows; the public table count is 17. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
+The expected identity-table list has seven rows; the public table count is 18 after all ordered scripts are applied. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
 
 ## JSONB strategy
 
@@ -116,7 +118,7 @@ The expected identity-table list has seven rows; the public table count is 17. I
 
 ## Assessment persistence baseline
 
-Iteration 10A adds the schema-only contract for authenticated assessment evidence. `assessment_session` is owned by one learner and one language level; `assessment_session_question` stores the immutable server-side snapshot delivered to that session; and `question_attempt` references the assigned question rather than a mutable `question` template. The public baseline consequently contains 17 tables.
+Iteration 10A adds the schema-only contract for authenticated assessment evidence. `assessment_session` is owned by one learner and one language level; `assessment_session_question` stores the immutable server-side snapshot delivered to that session; and `question_attempt` references the assigned question rather than a mutable `question` template. The initial public baseline contains 18 tables.
 
 The complete snapshot and lifecycle contract is documented in [`docs/09_Iteration10A_AssessmentDatabaseContract.md`](../docs/09_Iteration10A_AssessmentDatabaseContract.md). In particular, snapshots may contain correctness metadata and must never be sent intact to learners. The hand-maintained Data model must be reviewed alongside every approved schema change.
 

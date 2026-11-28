@@ -123,7 +123,6 @@ if [[ "$DB_RESET" == "1" || "$existing_objects" == "0" ]]; then
     apply_script "schema/001_initial_schema.sql"
     apply_script "schema/002_identity_schema.sql"
     apply_script "schema/003_learner_identity_fk.sql"
-    apply_script "schema/004_learner_vocabulary_inventory.sql"
 
     echo ">> Applying curriculum content..."
 
@@ -138,10 +137,9 @@ else
     ")"
 
     if [[ "$learner_vocabulary_inventory_exists" == "0" ]]; then
-        echo ">> Applying additive schema upgrades..."
-        apply_script "schema/004_learner_vocabulary_inventory.sql"
-    else
-        echo ">> All known additive schema upgrades are already applied."
+        echo "ERROR: Database is missing learner_vocabulary_item from the initial schema." >&2
+        echo "Recreate the Development database with DB_RESET=1 before applying it." >&2
+        exit 1
     fi
 
     german_a11_vocabulary_exists="$(psql_cmd -q -t -A -c "
