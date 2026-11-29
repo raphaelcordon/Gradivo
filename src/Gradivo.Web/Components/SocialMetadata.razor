@@ -1,0 +1,98 @@
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<HeadContent>
+    <meta name="description" content="@description" />
+    <link rel="canonical" href="@canonicalUrl" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Gradivo" />
+    <meta property="og:title" content="@title" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="https://gradivolearn.ch/assets/brand/gradivo-social-card.svg" />
+    <meta property="og:image:type" content="image/svg+xml" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Gradivo — Find your way forward. German A1.1 language check." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@title" />
+    <meta name="twitter:description" content="@description" />
+    <meta name="twitter:image" content="https://gradivolearn.ch/assets/brand/gradivo-social-card.svg" />
+    <meta name="twitter:image:alt" content="Gradivo — Find your way forward. German A1.1 language check." />
+</HeadContent>
+
+@code {
+    private const string SiteOrigin = "https://gradivolearn.ch";
+
+    private string title = "Gradivo · Find your way forward";
+    private string description = "Check what you know, see where you feel confident, and discover what to focus on next.";
+    private string canonicalUrl = SiteOrigin;
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        UpdateMetadata();
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(() =>
+        {
+            UpdateMetadata();
+            StateHasChanged();
+        });
+    }
+
+    private void UpdateMetadata()
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var queryIndex = path.IndexOfAny(['?', '#']);
+
+        if (queryIndex >= 0)
+        {
+            path = path[..queryIndex];
+        }
+
+        path = path.Trim('/');
+        var normalizedPath = path.ToLowerInvariant();
+
+        if (normalizedPath == "check")
+        {
+            title = "German A1.1 language check · Gradivo";
+            description = "Explore your German A1.1 knowledge with Gradivo’s language competency check.";
+        }
+        else if (normalizedPath == "vocabulary")
+        {
+            title = "German A1.1 vocabulary · Gradivo";
+            description = "Explore German A1.1 vocabulary and keep track of the words you want to practise.";
+        }
+        else if (normalizedPath == "vocabulary/practice")
+        {
+            title = "Practise German vocabulary · Gradivo";
+            description = "Practise German A1.1 vocabulary with focused activities from Gradivo.";
+        }
+        else if (normalizedPath == "results" || normalizedPath.StartsWith("results/", StringComparison.Ordinal))
+        {
+            title = "German assessment results · Gradivo";
+            description = "Review a German A1.1 language competency assessment with Gradivo.";
+        }
+        else
+        {
+            title = "Gradivo · Find your way forward";
+            description = "Check what you know, see where you feel confident, and discover what to focus on next.";
+        }
+
+        canonicalUrl = string.IsNullOrEmpty(path)
+            ? SiteOrigin
+            : $"{SiteOrigin}/{path}";
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+}
