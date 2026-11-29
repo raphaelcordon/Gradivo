@@ -1,0 +1,59 @@
+name: Deploy production database
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradivo-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Apply database changes
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure deployment SSH key
+        shell: bash
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 0600 ~/.ssh/id_ed25519
+
+      - name: Transfer database deployment files
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          tar -czf deployment.tar.gz \
+            docker-compose.production.yml \
+            database \
+            deploy/production-deploy.sh
+          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            'test -d /opt/gradivo && test -w /opt/gradivo'
+          scp -o StrictHostKeyChecking=accept-new deployment.tar.gz \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/gradivo/deployment.tar.gz"
+
+      - name: Apply database changes
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" <<'REMOTE'
+          set -eu
+          cd /opt/gradivo
+          tar -xzf deployment.tar.gz
+          rm -f deployment.tar.gz
+          chmod 0755 deploy/production-deploy.sh
+          ./deploy/production-deploy.sh database
+          REMOTE

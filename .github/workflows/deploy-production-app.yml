@@ -1,4 +1,4 @@
-name: Deploy production
+name: Deploy production app
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and deploy
+    name: Test, build, and deploy app
     runs-on: ubuntu-latest
     environment: production
     env:
@@ -21,6 +21,24 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore Gradivo.sln
+
+      - name: Run unit tests
+        run: >-
+          dotnet test tests/Gradivo.Application.UnitTests/Gradivo.Application.UnitTests.csproj
+          --configuration Release --no-restore
+
+      - name: Run integration tests
+        run: >-
+          dotnet test tests/Gradivo.Infrastructure.IntegrationTests/Gradivo.Infrastructure.IntegrationTests.csproj
+          --configuration Release --no-restore
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -83,7 +101,7 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 0600 ~/.ssh/id_ed25519
 
-      - name: Transfer deployment files
+      - name: Transfer application deployment files
         shell: bash
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -91,8 +109,7 @@ jobs:
         run: |
           tar -czf deployment.tar.gz \
             docker-compose.production.yml \
-            deploy \
-            database
+            deploy/production-deploy.sh
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
             'test -d /opt/gradivo && test -w /opt/gradivo'
           scp -o StrictHostKeyChecking=accept-new deployment.tar.gz \
@@ -100,7 +117,7 @@ jobs:
           scp -o StrictHostKeyChecking=accept-new .env.production \
             "${DEPLOY_USER}@${DEPLOY_HOST}:/opt/gradivo/.env.production"
 
-      - name: Start production services
+      - name: Deploy application
         shell: bash
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -114,5 +131,5 @@ jobs:
           rm -f deployment.tar.gz
           chmod 0600 .env.production
           chmod 0755 deploy/production-deploy.sh
-          ./deploy/production-deploy.sh
+          ./deploy/production-deploy.sh app
           REMOTE
