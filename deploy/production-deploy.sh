@@ -20,7 +20,10 @@ else
 fi
 
 compose pull web
-compose up -d postgres schema web nginx
+compose up -d postgres
+compose rm -sf schema
+compose up --abort-on-container-exit --exit-code-from schema schema
+compose up -d web nginx
 
 if ! certificate_exists; then
     compose run --rm --no-deps --entrypoint /bin/sh certbot -c '

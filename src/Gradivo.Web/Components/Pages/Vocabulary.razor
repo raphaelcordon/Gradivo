@@ -1,25 +1,33 @@
 @page "/vocabulary"
-@attribute [Authorize]
 @rendermode InteractiveServer
 @using Gradivo.Application.Vocabulary
-@using Gradivo.Domain.Enums
-@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IVocabularyCatalogueService VocabularyCatalogue
 @inject ILearnerVocabularyInventoryService VocabularyInventory
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Vocabulary</PageTitle>
 
+@if (_isLoading)
+{
+    <div class="flex min-h-40 flex-col items-center justify-center gap-4 text-zinc-700" role="status">
+        <img class="h-14 w-14" src="assets/brand/gradivo-loader.svg" alt="" aria-hidden="true" />
+        <p>Loading vocabulary…</p>
+    </div>
+}
+else
+{
 <main class="max-w-4xl">
     <p class="text-sm font-semibold text-zinc-600">Your German A1.1</p>
     <h1 class="mt-2 text-4xl font-semibold">Vocabulary inventory</h1>
     <p class="mt-4 max-w-2xl text-zinc-700">Mark how each word feels today. These are personal notes, not a test result.</p>
+    @if (!_isAuthenticated)
+    {
+        <p class="mt-3 max-w-2xl text-sm text-zinc-600">Sign in to save your vocabulary choices to your account.</p>
+    }
     <a class="secondary-action mt-6 inline-flex" href="/vocabulary/practice">Practice words</a>
 
-    @if (_catalogue is null)
-    {
-        <p class="mt-8">Loading vocabulary…</p>
-    }
-    else
+    @if (_catalogue is not null)
     {
         <div class="mt-8">
             <input class="input-control max-w-xl" @bind="_searchTerm" @bind:event="oninput" placeholder="Search German words" />
@@ -80,6 +88,7 @@
         </div>
     }
 </main>
+}
 
 @code {
     private const string GermanA11LanguageLevelId = "019a6c00-0001-7000-8000-000000000010";
@@ -92,6 +101,8 @@
     ];
 
     private VocabularyCatalogueDto? _catalogue;
+    private bool _isLoading = true;
+    private bool _isAuthenticated;
     private string _searchTerm = string.Empty;
     private readonly HashSet<string> _selectedTopics = new(StringComparer.Ordinal);
     private readonly HashSet<LearnerVocabularyStatus> _selectedStatuses = [];
@@ -113,7 +124,16 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+        try
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            _isAuthenticated = authenticationState.User.Identity?.IsAuthenticated == true;
+            await ReloadCatalogueAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 
     private static string GetStatusValue(VocabularyCatalogueItemDto item) => item.PersonalStatus?.ToString() ?? nameof(LearnerVocabularyStatus.NotYetKnown);
@@ -182,14 +202,64 @@
             return;
         }
 
-        await VocabularyInventory.SetStateAsync(item.Id, status);
-        _catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+        if (_isAuthenticated)
+        {
+            await VocabularyInventory.SetStateAsync(item.Id, status);
+            await ReloadCatalogueAsync();
+            return;
+        }
+
+        UpdateLocalItem(item.Id, status: status);
     }
 
     private async Task SetPracticePriorityAsync(VocabularyCatalogueItemDto item, bool isPracticePriority)
     {
-        await VocabularyInventory.SetPracticePriorityAsync(item.Id, isPracticePriority);
+        if (_isAuthenticated)
+        {
+            await VocabularyInventory.SetPracticePriorityAsync(item.Id, isPracticePriority);
+            await ReloadCatalogueAsync();
+            return;
+        }
+
+        UpdateLocalItem(item.Id, isPracticePriority: isPracticePriority);
+    }
+
+    private Task ReloadCatalogueAsync() => _isAuthenticated
+        ? LoadAuthenticatedCatalogueAsync()
+        : LoadPublicCatalogueAsync();
+
+    private async Task LoadAuthenticatedCatalogueAsync()
+    {
         _catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+    }
+
+    private async Task LoadPublicCatalogueAsync()
+    {
+        _catalogue = await VocabularyCatalogue.GetPublicForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+    }
+
+    private void UpdateLocalItem(
+        Guid itemId,
+        LearnerVocabularyStatus? status = null,
+        bool? isPracticePriority = null)
+    {
+        if (_catalogue is null)
+        {
+            return;
+        }
+
+        _catalogue = _catalogue with
+        {
+            Items = _catalogue.Items
+                .Select(item => item.Id == itemId
+                    ? item with
+                    {
+                        PersonalStatus = status ?? item.PersonalStatus,
+                        IsPracticePriority = isPracticePriority ?? item.IsPracticePriority
+                    }
+                    : item)
+                .ToList()
+        };
     }
 }
 

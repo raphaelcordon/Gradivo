@@ -1,24 +1,42 @@
 @page "/progress"
-@attribute [Authorize]
 @rendermode InteractiveServer
 @using Gradivo.Application.Vocabulary
-@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @inject IPersistentAssessmentService PersistentAssessment
 @inject IVocabularyCatalogueService VocabularyCatalogue
+@inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Your progress</PageTitle>
 
-<main class="max-w-4xl">
-    <p class="text-sm font-semibold text-zinc-600">German A1.1</p>
-    <h1 class="mt-2 text-4xl font-semibold">Your learning progress</h1>
-    <p class="mt-4 max-w-2xl text-zinc-700">See your assessment and vocabulary work together in one place.</p>
+@if (_isLoading)
+{
+    <div class="flex min-h-40 flex-col items-center justify-center gap-4 text-zinc-700" role="status">
+        <img class="h-14 w-14" src="assets/brand/gradivo-loader.svg" alt="" aria-hidden="true" />
+        <p>Loading your progress…</p>
+    </div>
+}
+else if (!_isAuthenticated)
+{
+    <section class="max-w-2xl">
+        <p class="text-sm font-semibold text-zinc-600">Your learning progress</p>
+        <h1 class="mt-2 text-4xl font-semibold">Create an account to track your progress</h1>
+        <p class="mt-4 max-w-2xl text-zinc-700">
+            Assessments and vocabulary are available to explore without an account. Create a password-protected
+            account to save your results, vocabulary choices, and recommended next steps.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+            <a class="primary-action" href="/account/register">Create an account</a>
+            <a class="secondary-action" href="/account/sign-in">Sign in</a>
+        </div>
+    </section>
+}
+else
+{
+    <main class="max-w-4xl">
+        <p class="text-sm font-semibold text-zinc-600">German A1.1</p>
+        <h1 class="mt-2 text-4xl font-semibold">Your learning progress</h1>
+        <p class="mt-4 max-w-2xl text-zinc-700">See your assessment and vocabulary work together in one place.</p>
 
-    @if (_isLoading)
-    {
-        <p class="mt-8 text-zinc-700">Loading your progress…</p>
-    }
-    else
-    {
         <section class="mt-8 border-l-4 border-[#155eef] bg-[#eff8ff] p-6">
             <p class="text-sm font-semibold text-[#1849a9]">Recommended next step</p>
             <h2 class="mt-2 text-2xl font-semibold text-zinc-950">@NextStepHeading</h2>
@@ -54,13 +72,14 @@
                 <a class="secondary-action" href="/vocabulary">Vocabulary overview</a>
             </div>
         </section>
-    }
-</main>
+    </main>
+}
 
 @code {
     private const string GermanA11LanguageLevelId = "019a6c00-0001-7000-8000-000000000010";
 
     private bool _isLoading = true;
+    private bool _isAuthenticated;
     private int _vocabularyCount;
     private int _learningCount;
     private int _confidentCount;
@@ -136,17 +155,31 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // Both services use the request's DbContext, so load their data sequentially.
-        // Concurrent EF Core operations on that context would fail at runtime.
-        var sessions = await PersistentAssessment.GetSessionsAsync();
-        var catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+        try
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            _isAuthenticated = authenticationState.User.Identity?.IsAuthenticated == true;
 
-        _latestAssessment = sessions.FirstOrDefault();
+            if (!_isAuthenticated)
+            {
+                return;
+            }
 
-        var items = catalogue?.Items ?? [];
-        _vocabularyCount = items.Count;
-        _learningCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Learning);
-        _confidentCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Confident);
-        _isLoading = false;
+            // Both services use the request's DbContext, so load their data sequentially.
+            // Concurrent EF Core operations on that context would fail at runtime.
+            var sessions = await PersistentAssessment.GetSessionsAsync();
+            var catalogue = await VocabularyCatalogue.GetForLevelAsync(Guid.Parse(GermanA11LanguageLevelId));
+
+            _latestAssessment = sessions.FirstOrDefault();
+
+            var items = catalogue?.Items ?? [];
+            _vocabularyCount = items.Count;
+            _learningCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Learning);
+            _confidentCount = items.Count(item => item.PersonalStatus == LearnerVocabularyStatus.Confident);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
     }
 }

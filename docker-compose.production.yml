@@ -2,6 +2,7 @@ name: gradivo
 
 services:
   postgres:
+    container_name: gradivo-postgres
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -26,22 +27,23 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DB_DATABASE: ${DB_DATABASE:?DB_DATABASE is required}
-      DB_ADMIN_USER: ${DB_ADMIN_USER:?DB_ADMIN_USER is required}
-      DB_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_DATABASE:?DB_DATABASE is required}
+      DB_USER: ${DB_ADMIN_USER:?DB_ADMIN_USER is required}
+      DB_PASS: ${DB_ADMIN_PASSWORD:?DB_ADMIN_PASSWORD is required}
       DB_APP_USER: ${DB_APP_USER:?DB_APP_USER is required}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?DB_APP_PASSWORD is required}
-      PGHOST: postgres
-      PGPORT: 5432
+      ENVIRONMENT: Production
+      DB_RESET: 0
     volumes:
-      - ./database/schema:/schema:ro
-      - ./database/content:/content:ro
-      - ./deploy/database/initialize.sh:/usr/local/bin/initialize-gradivo-database:ro
-    entrypoint: ["/bin/sh", "/usr/local/bin/initialize-gradivo-database"]
+      - ./database:/database:ro
+    entrypoint: ["/bin/sh", "/database/apply.sh"]
     networks:
       - internal
 
   web:
+    container_name: gradivo-web
     image: ${IMAGE_REPOSITORY:?IMAGE_REPOSITORY is required}:${IMAGE_TAG:?IMAGE_TAG is required}
     restart: unless-stopped
     depends_on:
@@ -63,6 +65,7 @@ services:
       - internal
 
   nginx:
+    container_name: nginx
     image: nginx:1.27-alpine
     restart: unless-stopped
     depends_on:

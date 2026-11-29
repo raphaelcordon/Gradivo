@@ -121,6 +121,30 @@ public sealed class LearnerVocabularyInventoryPostgreSqlIntegrationTests(Postgre
         Assert.NotEmpty(gehen.Topics);
     }
 
+    [Fact]
+    public async Task Public_catalogue_returns_vocabulary_without_learner_state()
+    {
+        var connectionString = await databaseFixture.CreateDatabaseAsync();
+        await using var provider = CreateServiceProvider(connectionString, Guid.CreateVersion7());
+        var catalogueService = provider.GetRequiredService<IVocabularyCatalogueService>();
+        var languageLevelId = await GetGermanA11LanguageLevelIdAsync(
+            connectionString,
+            TestContext.Current.CancellationToken);
+
+        var catalogue = await catalogueService.GetPublicForLevelAsync(
+            languageLevelId,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(catalogue);
+        Assert.Equal(90, catalogue.Items.Count);
+        Assert.All(catalogue.Items, item =>
+        {
+            Assert.Null(item.PersonalStatus);
+            Assert.Null(item.SelfAssessedAtUtc);
+            Assert.False(item.IsPracticePriority);
+        });
+    }
+
     private static ServiceProvider CreateServiceProvider(string connectionString, Guid learnerId)
     {
         var configuration = new ConfigurationManager

@@ -1,28 +1,28 @@
 # Database-first workflow
 
-PostgreSQL SQL scripts are the Gradivo schema source of truth. EF Core migrations and reverse engineering are not used. Gradivo is not deployed, so `001_initial_schema.sql` is the authoritative clean-install baseline and may be revised when a reviewed contract changes; apply the complete ordered script set to a rebuilt local database before validating the hand-maintained EF Core model.
+PostgreSQL SQL scripts are the Gradivo schema source of truth. EF Core migrations and reverse engineering are not used. `database/apply.sh` discovers numbered scripts in `schema` and `content`, applies them in lexical order, and records each successful application in `public.schema_migration`. Do not maintain a separate list of script filenames in deployment configuration.
 
 ## Initial schema
 
-Apply `database/schema/001_initial_schema.sql` to an empty PostgreSQL database. The script is transactional and intentionally not idempotent. Apply it first, followed by `002_identity_schema.sql` and `003_learner_identity_fk.sql`, exactly once per clean database.
+Name schema and reviewed content scripts with a three-digit ordinal prefix, for example `004_descriptive_change.sql`. On a clean database, the installer applies every matching `schema/[0-9][0-9][0-9]_*.sql` file before every matching `content/[0-9][0-9][0-9]_*.sql` file. On later runs, it applies only filenames that are not already recorded in `public.schema_migration`.
 
-Set `GRADIVO_DATABASE_URL` to an untracked local PostgreSQL connection URL, then apply the schema with fail-fast error handling:
+For local installation, set the untracked connection values and use the installer:
 
 ```bash
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/001_initial_schema.sql
+DB_NAME=gradivo DB_USER=... DB_PASS=... ./database/apply.sh
 ```
 
-For a clean-database validation, create an empty disposable database, apply the script, and verify the expected table count:
+For a clean-database validation, create an empty disposable database and run the installer against it. The installer refuses a reset outside the Development environment.
 
 ```bash
 createdb gradivo_schema_validation
 export GRADIVO_DATABASE_URL="postgresql://localhost/gradivo_schema_validation"
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/001_initial_schema.sql
+DB_NAME=gradivo_schema_validation DB_USER=... DB_PASS=... ./database/apply.sh
 psql "$GRADIVO_DATABASE_URL" -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';"
 dropdb gradivo_schema_validation
 ```
 
-The initial public-table count is `18`. The two Identity scripts add seven tables in the separate `identity` schema. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
+The application public-table count is `18`; the installer also creates the technical `schema_migration` table. The two Identity scripts add seven tables in the separate `identity` schema. Adjust the connection URL or use PostgreSQL environment variables for local authentication; do not add credentials to repository files.
 
 `GRADIVO_DATABASE_URL` uses PostgreSQL URI syntax for `psql`; it is not valid input for Npgsql or EF Core tooling.
 
@@ -70,11 +70,10 @@ No connection string is placed in generated code, class libraries' configuration
 
 `learner_vocabulary_item` is part of the initial public schema. It stores a learner's vocabulary self-assessment and practice-priority state, uses restrictive foreign keys to `learner` and `vocabulary_item`, permits only the three short-backed `LearnerVocabularyStatus` values, and prevents duplicate learner/item state through a unique constraint.
 
-Apply the ordered scripts exactly once after `001_initial_schema.sql`:
+Apply the complete ordered set through `database/apply.sh`; do not invoke the individual files from application or deployment tooling:
 
 ```bash
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/002_identity_schema.sql
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/003_learner_identity_fk.sql
+DB_NAME=gradivo DB_USER=... DB_PASS=... ./database/apply.sh
 ```
 
 Identity is deliberately excluded from `GradivoDbContext`. `GradivoIdentityDbContext` is manually maintained in `src/Gradivo.Infrastructure/Identity`; it maps only the separate `identity` schema and must not be merged with the public-schema context. EF Core migrations are not used; the ordered SQL scripts remain the schema authority.
@@ -108,7 +107,7 @@ WHERE table_schema = 'public'
   AND table_type = 'BASE TABLE';
 ```
 
-The expected identity-table list has seven rows; the public table count is 18 after all ordered scripts are applied. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
+The expected identity-table list has seven rows. The application public-table count is 18, plus the installer's `schema_migration` table. Inspect `pg_indexes` for the `UserNameIndex`, `RoleNameIndex`, `EmailIndex`, and Identity relationship indexes when reviewing the applied schema.
 
 ## JSONB strategy
 
@@ -128,9 +127,7 @@ For a clean local rebuild, the owner should recreate the disposable database and
 dropdb gradivo
 createdb gradivo
 export GRADIVO_DATABASE_URL="postgresql://localhost/gradivo"
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/001_initial_schema.sql
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/002_identity_schema.sql
-psql "$GRADIVO_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema/003_learner_identity_fk.sql
+DB_RESET=1 DB_NAME=gradivo DB_USER=... DB_PASS=... ./database/apply.sh
 ```
 
 Only run those commands against an explicitly disposable local database. Apply reviewed curriculum content after the schema scripts, then run the documented build and integration tests. No Identity-schema scaffolding exists or is permitted.

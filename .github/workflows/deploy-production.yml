@@ -92,10 +92,7 @@ jobs:
           tar -czf deployment.tar.gz \
             docker-compose.production.yml \
             deploy \
-            database/content \
-            database/schema/001_initial_schema.sql \
-            database/schema/002_identity_schema.sql \
-            database/schema/003_learner_identity_fk.sql
+            database
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
             'test -d /opt/gradivo && test -w /opt/gradivo'
           scp -o StrictHostKeyChecking=accept-new deployment.tar.gz \
@@ -116,6 +113,6 @@ jobs:
           tar -xzf deployment.tar.gz
           rm -f deployment.tar.gz
           chmod 0600 .env.production
-          chmod 0755 deploy/production-deploy.sh deploy/database/initialize.sh
+          chmod 0755 deploy/production-deploy.sh
           ./deploy/production-deploy.sh
           REMOTE

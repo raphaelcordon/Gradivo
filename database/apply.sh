@@ -1,20 +1,23 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Gradivo database-first schema and content installer.
-# Development reset is explicit. No EF migrations or scaffolding.
+# Numbered SQL files are the source of truth and are applied in lexical order.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
-DB_HOST="${DB_HOST:-127.0.0.1}"
-DB_PORT="${DB_PORT:-5432}"
-DB_NAME="${DB_NAME:?DB_NAME is required}"
-DB_USER="${DB_USER:?DB_USER is required}"
-DB_PASS="${DB_PASS:?DB_PASS is required}"
-ENVIRONMENT="${ENVIRONMENT:-Development}"
-DB_RESET="${DB_RESET:-0}"
+DB_HOST=${DB_HOST:-127.0.0.1}
+DB_PORT=${DB_PORT:-5432}
+DB_NAME=${DB_NAME:?DB_NAME is required}
+DB_USER=${DB_USER:?DB_USER is required}
+DB_PASS=${DB_PASS:?DB_PASS is required}
+ENVIRONMENT=${ENVIRONMENT:-Development}
+DB_RESET=${DB_RESET:-0}
+DB_APP_USER=${DB_APP_USER:-}
+DB_APP_PASSWORD=${DB_APP_PASSWORD:-}
 
-export PGPASSWORD="$DB_PASS"
+export PGPASSWORD=$DB_PASS
+export LC_ALL=C
 
 psql_cmd() {
     psql \
@@ -27,26 +30,56 @@ psql_cmd() {
         "$@"
 }
 
-apply_script() {
-    local file="$SCRIPT_DIR/$1"
-
-    if [[ ! -f "$file" ]]; then
-        echo "ERROR: SQL file not found: $file" >&2
-        exit 1
-    fi
-
-    echo ">> Applying $1"
-    psql_cmd -f "$file"
+has_migration() {
+    migration_exists=$(psql_cmd \
+        --tuples-only \
+        --no-align <<SQL
+SELECT EXISTS (
+    SELECT 1
+    FROM schema_migration
+    WHERE migration_name = '$1'
+);
+SQL
+)
+    printf '%s' "$migration_exists" | tr -d '[:space:]'
 }
 
-command -v psql >/dev/null 2>&1 || {
-    echo "ERROR: psql is not installed." >&2
-    exit 1
+record_migration() {
+    psql_cmd <<SQL
+INSERT INTO schema_migration (migration_name)
+VALUES ('$1');
+SQL
 }
 
-if [[ "$DB_RESET" != "0" && "$DB_RESET" != "1" ]]; then
+apply_pending_scripts() {
+    directory=$1
+
+    for script in "$SCRIPT_DIR"/"$directory"/[0-9][0-9][0-9]_*.sql; do
+        [ -f "$script" ] || continue
+
+        migration_name=$directory/${script##*/}
+
+        if [ "$(has_migration "$migration_name")" = "t" ]; then
+            echo ">> Already applied $migration_name"
+            continue
+        fi
+
+        echo ">> Applying $migration_name"
+        psql_cmd --file="$script"
+        record_migration "$migration_name"
+    done
+}
+
+if [ "$DB_RESET" != "0" ] && [ "$DB_RESET" != "1" ]; then
     echo "ERROR: DB_RESET must be 0 or 1." >&2
     exit 1
+fi
+
+if [ -n "$DB_APP_USER" ] || [ -n "$DB_APP_PASSWORD" ]; then
+    if [ -z "$DB_APP_USER" ] || [ -z "$DB_APP_PASSWORD" ]; then
+        echo "ERROR: DB_APP_USER and DB_APP_PASSWORD must be supplied together." >&2
+        exit 1
+    fi
 fi
 
 echo ">> Gradivo database installer"
@@ -55,9 +88,10 @@ echo ">> Database: $DB_NAME"
 echo ">> Environment: $ENVIRONMENT"
 echo ">> Reset: $DB_RESET"
 
-# Refuse dangerous reset targets.
-if [[ "$DB_RESET" == "1" ]]; then
-    if [[ "$ENVIRONMENT" != "Development" ]]; then
+psql_cmd --command="SELECT 1;" >/dev/null
+
+if [ "$DB_RESET" = "1" ]; then
+    if [ "$ENVIRONMENT" != "Development" ]; then
         echo "ERROR: Reset is allowed only in Development." >&2
         exit 1
     fi
@@ -68,115 +102,91 @@ if [[ "$DB_RESET" == "1" ]]; then
             exit 1
             ;;
     esac
-fi
 
-# Confirm that the target database is accessible.
-psql_cmd -q -t -A -c "SELECT 1;" >/dev/null
-
-existing_objects="0"
-
-if [[ "$DB_RESET" == "1" ]]; then
     echo ">> Resetting public and identity schemas..."
-
-    psql_cmd -c '
-        BEGIN;
-        DROP SCHEMA IF EXISTS public CASCADE;
-        DROP SCHEMA IF EXISTS identity CASCADE;
-        CREATE SCHEMA public;
-        COMMIT;
-    '
-else
-    existing_gradivo_baseline="$(psql_cmd -q -t -A -c "
-        SELECT CASE WHEN
-            to_regclass('public.language') IS NOT NULL
-            AND to_regclass('public.language_level') IS NOT NULL
-            AND to_regclass('public.learner') IS NOT NULL
-            AND to_regclass('public.vocabulary_item') IS NOT NULL
-        THEN 1 ELSE 0 END;
-    ")"
-
-    existing_objects="$(psql_cmd -q -t -A -c "
-        SELECT CASE WHEN
-            EXISTS (
-                SELECT 1
-                FROM information_schema.tables
-                WHERE table_schema IN ('public', 'identity')
-            )
-            OR EXISTS (
-                SELECT 1
-                FROM pg_namespace
-                WHERE nspname = 'identity'
-            )
-        THEN 1 ELSE 0 END;
-    ")"
-
-    if [[ "$existing_objects" != "0" && "$existing_gradivo_baseline" != "1" ]]; then
-        echo "ERROR: Database contains objects but is not a recognized Gradivo baseline." >&2
-        echo "Refusing to apply Gradivo upgrades to an unknown database." >&2
-        exit 1
-    fi
+    psql_cmd <<'SQL'
+BEGIN;
+DROP SCHEMA IF EXISTS public CASCADE;
+DROP SCHEMA IF EXISTS identity CASCADE;
+CREATE SCHEMA public;
+COMMIT;
+SQL
 fi
 
-if [[ "$DB_RESET" == "1" || "$existing_objects" == "0" ]]; then
-    echo ">> Applying structural schema..."
+migration_table_exists=$(psql_cmd --tuples-only --no-align --command="
+    SELECT to_regclass('public.schema_migration') IS NOT NULL;
+" | tr -d '[:space:]')
 
-    apply_script "schema/001_initial_schema.sql"
-    apply_script "schema/002_identity_schema.sql"
-    apply_script "schema/003_learner_identity_fk.sql"
-
-    echo ">> Applying curriculum content..."
-
-    apply_script "content/001_german_a11_foundation.sql"
-    apply_script "content/002_german_a11_questions.sql"
-    apply_script "content/003_german_a11_vocabulary.sql"
-else
-    learner_vocabulary_inventory_exists="$(psql_cmd -q -t -A -c "
-        SELECT CASE WHEN
-            to_regclass('public.learner_vocabulary_item') IS NOT NULL
-        THEN 1 ELSE 0 END;
-    ")"
-
-    if [[ "$learner_vocabulary_inventory_exists" == "0" ]]; then
-        echo "ERROR: Database is missing learner_vocabulary_item from the initial schema." >&2
-        echo "Recreate the Development database with DB_RESET=1 before applying it." >&2
-        exit 1
-    fi
-
-    german_a11_vocabulary_exists="$(psql_cmd -q -t -A -c "
-        SELECT CASE WHEN EXISTS (
+if [ "$migration_table_exists" != "t" ]; then
+    existing_objects=$(psql_cmd --tuples-only --no-align --command="
+        SELECT EXISTS (
             SELECT 1
-            FROM vocabulary_item
-            WHERE id = '019a6d00-0001-7000-8000-000000000401'::uuid
-        ) THEN 1 ELSE 0 END;
-    ")"
+            FROM information_schema.tables
+            WHERE table_schema IN ('public', 'identity')
+        );
+    " | tr -d '[:space:]')
 
-    if [[ "$german_a11_vocabulary_exists" == "0" ]]; then
-        echo ">> Applying additive curriculum content..."
-        apply_script "content/003_german_a11_vocabulary.sql"
-    else
-        echo ">> All known additive curriculum content is already applied."
+    if [ "$existing_objects" = "t" ]; then
+        echo "ERROR: Database has no Gradivo migration history and is not safe to upgrade automatically." >&2
+        echo "Rebuild a disposable Development database, or establish an explicit migration baseline." >&2
+        exit 1
     fi
 
+    psql_cmd <<'SQL'
+CREATE TABLE schema_migration (
+    migration_name TEXT NOT NULL,
+    applied_at_utc TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_schema_migration PRIMARY KEY (migration_name)
+);
+SQL
 fi
 
-echo ">> Verifying table counts..."
+if [ -n "$DB_APP_USER" ]; then
+    psql_cmd --set=app_user="$DB_APP_USER" --set=app_password="$DB_APP_PASSWORD" <<'SQL'
+SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'app_user', :'app_password')
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM pg_roles
+    WHERE rolname = :'app_user'
+)
+\gexec
+SQL
+fi
 
-psql_cmd -c "
-    SELECT table_schema, COUNT(*) AS table_count
-    FROM information_schema.tables
-    WHERE table_schema IN ('public', 'identity')
-      AND table_type = 'BASE TABLE'
-    GROUP BY table_schema
-    ORDER BY table_schema;
-"
+apply_pending_scripts schema
+apply_pending_scripts content
 
-echo ">> Verifying question content..."
+if [ -n "$DB_APP_USER" ]; then
+    psql_cmd --set=app_user="$DB_APP_USER" <<'SQL'
+SELECT format('GRANT USAGE ON SCHEMA public, identity TO %I', :'app_user')
+\gexec
 
-psql_cmd -c "
-    SELECT question_type, COUNT(*) AS question_count
-    FROM public.question
-    GROUP BY question_type
-    ORDER BY question_type;
-"
+SELECT format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public, identity TO %I', :'app_user')
+\gexec
+
+SELECT format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public, identity TO %I', :'app_user')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
+    :'app_user')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO %I',
+    :'app_user')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA identity GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I',
+    :'app_user')
+\gexec
+
+SELECT format(
+    'ALTER DEFAULT PRIVILEGES IN SCHEMA identity GRANT USAGE, SELECT ON SEQUENCES TO %I',
+    :'app_user')
+\gexec
+SQL
+fi
 
 echo ">> Gradivo database installation completed."

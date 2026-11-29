@@ -7,6 +7,10 @@ public interface IVocabularyCatalogueService
     Task<VocabularyCatalogueDto?> GetForLevelAsync(
         Guid languageLevelId,
         CancellationToken cancellationToken = default);
+
+    Task<VocabularyCatalogueDto?> GetPublicForLevelAsync(
+        Guid languageLevelId,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record VocabularyCatalogueDto(

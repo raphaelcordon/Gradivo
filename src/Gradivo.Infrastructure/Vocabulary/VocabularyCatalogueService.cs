@@ -14,6 +14,19 @@ internal sealed class VocabularyCatalogueService(
         CancellationToken cancellationToken = default)
     {
         var learner = await authenticatedLearnerService.EnsureLearnerAsync(cancellationToken);
+        return await GetForLevelAsync(languageLevelId, learner.LearnerId, cancellationToken);
+    }
+
+    public Task<VocabularyCatalogueDto?> GetPublicForLevelAsync(
+        Guid languageLevelId,
+        CancellationToken cancellationToken = default) =>
+        GetForLevelAsync(languageLevelId, null, cancellationToken);
+
+    private async Task<VocabularyCatalogueDto?> GetForLevelAsync(
+        Guid languageLevelId,
+        Guid? learnerId,
+        CancellationToken cancellationToken)
+    {
         var level = await dbContext.LanguageLevels
             .AsNoTracking()
             .Where(level =>
@@ -57,34 +70,41 @@ internal sealed class VocabularyCatalogueService(
                         && assignment.VocabularyTopic.ArchivedAtUtc == null)
                     .OrderBy(assignment => assignment.VocabularyTopic.SortOrder)
                     .Select(assignment => assignment.VocabularyTopic.Name)
-                    .ToList(),
-                PersonalState = dbContext.LearnerVocabularyItems
-                    .Where(state =>
-                        state.LearnerId == learner.LearnerId
-                        && state.VocabularyItemId == item.Id)
-                    .Select(state => new
-                    {
-                        state.SelfAssessmentStatus,
-                        state.SelfAssessedAtUtc,
-                        state.IsPracticePriority
-                    })
-                    .SingleOrDefault()
+                    .ToList()
             })
             .ToListAsync(cancellationToken);
+
+        var itemIds = items.Select(item => item.Id).ToList();
+        var personalStates = learnerId is null
+            ? new Dictionary<Guid, LearnerVocabularyStateDto>()
+            : await dbContext.LearnerVocabularyItems
+                .AsNoTracking()
+                .Where(state => state.LearnerId == learnerId && itemIds.Contains(state.VocabularyItemId))
+                .Select(state => new LearnerVocabularyStateDto(
+                    state.VocabularyItemId,
+                    state.SelfAssessmentStatus,
+                    state.SelfAssessedAtUtc,
+                    state.IsPracticePriority))
+                .ToDictionaryAsync(state => state.VocabularyItemId, cancellationToken);
 
         return new VocabularyCatalogueDto(
             level.Id,
             level.LanguageCode,
             level.LevelCode,
-            items.Select(item => new VocabularyCatalogueItemDto(
+            items.Select(item =>
+            {
+                personalStates.TryGetValue(item.Id, out var personalState);
+
+                return new VocabularyCatalogueItemDto(
                     item.Id,
                     item.Lemma,
                     item.PartOfSpeech,
                     item.Translation,
                     item.Topics,
-                    item.PersonalState?.SelfAssessmentStatus,
-                    item.PersonalState?.SelfAssessedAtUtc,
-                    item.PersonalState?.IsPracticePriority ?? false))
+                    personalState?.Status,
+                    personalState?.SelfAssessedAtUtc,
+                    personalState?.IsPracticePriority ?? false);
+            })
                 .ToList());
     }
 }
