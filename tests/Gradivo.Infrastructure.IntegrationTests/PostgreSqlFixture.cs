@@ -26,16 +26,13 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 GetDatabaseScriptPath("003_schema_learner_identity_fk.sql"),
                 "/docker-entrypoint-initdb.d/")
             .WithResourceMapping(
-                GetDatabaseScriptPath("004_schema_learner_vocabulary_inventory.sql"),
+                GetDatabaseScriptPath("004_content_german_a11_foundation.sql"),
                 "/docker-entrypoint-initdb.d/")
             .WithResourceMapping(
-                GetDatabaseScriptPath("005_content_german_a11_foundation.sql"),
+                GetDatabaseScriptPath("005_content_german_a11_questions.sql"),
                 "/docker-entrypoint-initdb.d/")
             .WithResourceMapping(
-                GetDatabaseScriptPath("006_content_german_a11_questions.sql"),
-                "/docker-entrypoint-initdb.d/")
-            .WithResourceMapping(
-                GetDatabaseScriptPath("007_content_german_a11_vocabulary.sql"),
+                GetDatabaseScriptPath("006_content_german_a11_vocabulary.sql"),
                 "/docker-entrypoint-initdb.d/")
             .Build();
     }
