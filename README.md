@@ -96,6 +96,7 @@ the database role, apply missing approved schema/content scripts, and grant priv
 application receives only the database application account.
 
 ## Documentation
+Not tracked in Git, I keep it local.
 
 - [Curriculum read path](docs/03_CurriculumReadPath.md)
 - [German A1.1 curriculum foundation](docs/04_German_A11_CurriculumFoundation.md)
