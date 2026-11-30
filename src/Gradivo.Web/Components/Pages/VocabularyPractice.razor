@@ -1,7 +1,6 @@
 @page "/vocabulary/practice"
 @rendermode InteractiveServer
 @using Gradivo.Application.Vocabulary
-@using Gradivo.Domain.Enums
 @using Microsoft.AspNetCore.Components.Authorization
 @inject IVocabularyCatalogueService VocabularyCatalogue
 @inject ILearnerVocabularyInventoryService VocabularyInventory
@@ -37,7 +36,7 @@ else
     }
     else if (CurrentItem is { } item)
     {
-        <p class="mt-8 text-sm text-zinc-600">Word @(_currentIndex + 1) of @_reviewItems.Count</p>
+        <p class="mt-8 text-sm text-zinc-600">Word @(_currentIndex + 1) of @_reviewItems!.Count</p>
         <section class="mt-4 border border-zinc-200 p-5">
             <p class="text-sm font-semibold text-zinc-600">What does this German word mean?</p>
             <h2 class="mt-3 text-4xl font-semibold">@item.Lemma</h2>

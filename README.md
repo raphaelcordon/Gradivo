@@ -7,6 +7,11 @@ language course or a formal CEFR certification service.
 The current MVP focuses on German A1.1. Its reviewed assessment content contains 36 questions:
 18 multiple-choice questions and 18 fill-in-the-blank questions.
 
+# CS50
+
+The YouTube video is available at: https://youtu.be/PAsNFZoY4oc <br/>
+The Application: https://gradivolearn.ch/
+
 ## What it does
 
 - Offers a guest assessment flow alongside authenticated learner accounts.

@@ -53,7 +53,7 @@ var forwardedHeadersOptions = new ForwardedHeadersOptions
 };
 
 // The web container is not published to the host; Nginx is its only externally reachable proxy.
-forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownIPNetworks.Clear();
 forwardedHeadersOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedHeadersOptions);
 
